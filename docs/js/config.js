@@ -9,7 +9,7 @@
  * needs to change between environments.
  */
 window.TAROT_CONFIG = {
-  API_BASE: "https://virginia-smaller-advise-seasons.trycloudflare.com",
+  API_BASE: "https://shortcuts-add-jpeg-submission.trycloudflare.com",
   // When true, the app won't require Telegram WebApp (pairs with API_DEV_MODE=1).
   DEV: false,
 };
