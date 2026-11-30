@@ -28,6 +28,9 @@
   --ink-sub: #b3a893;
   --glow: rgba(217, 192, 138, 0.14);
   --star: rgba(239, 233, 221, 0.85);
+  --line: rgba(217, 192, 138, 0.22);
+  --line-strong: rgba(217, 192, 138, 0.4);
+  --tint: rgba(217, 192, 138, 0.07);
 }
 
 /* ---- Violet (mystic) ---- */
@@ -44,6 +47,9 @@
   --ink-sub: #b6a9d8;
   --glow: rgba(123, 92, 255, 0.2);
   --star: rgba(244, 236, 216, 0.9);
+  --line: rgba(165, 139, 255, 0.24);
+  --line-strong: rgba(165, 139, 255, 0.45);
+  --tint: rgba(165, 139, 255, 0.08);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -118,7 +124,7 @@ body {
 .scroll {
   position: relative; z-index: 1;
   flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  padding: 6px 16px calc(var(--tab-h) + 24px);
+  padding: 6px 16px calc(var(--tab-h) + 24px + env(safe-area-inset-bottom, 0px));
 }
 .screen { display: none; animation: fade 0.35s ease; }
 .screen.active { display: block; }
@@ -196,11 +202,71 @@ body {
 .group-head {
   display: flex; align-items: center; justify-content: space-between; width: 100%;
   background: var(--panel); border: 1px solid var(--panel-border);
-  border-radius: var(--radius); padding: 14px 16px; cursor: pointer;
+  border-radius: var(--radius); padding: 14px 16px 14px 20px; cursor: pointer;
   color: var(--ink); transition: transform 0.15s, border-color 0.15s;
+  position: relative;
 }
 .group-head:active { transform: scale(0.99); border-color: var(--gold-deep); }
-.group-head-main { display: flex; align-items: center; gap: 10px; }
+/* Хлястик — акцентная полоска слева */
+.group-head::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18%;
+  bottom: 18%;
+  width: 3px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+.spread-group[data-group="daily"] .group-head::before {
+  background: linear-gradient(180deg, var(--gold) 0%, var(--gold-deep) 100%);
+}
+.spread-group[data-group="triple"] .group-head::before {
+  background: linear-gradient(180deg, var(--gold-deep) 0%, #8a6d3b 100%);
+}
+.spread-group[data-group="cross"] .group-head::before {
+  background: linear-gradient(180deg, #8a6d3b 0%, #6b5324 100%);
+}
+.spread-group[data-group="celtic"] .group-head::before {
+  background: linear-gradient(180deg, #6b5324 0%, #4a3a1a 100%);
+}
+.group-head-main { display: flex; align-items: center; gap: 12px; }
+/* Глиф в кружке — основной визуальный различитель */
+.group-glyph {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+  border: 1px solid;
+}
+.spread-group[data-group="daily"] .group-glyph {
+  color: var(--gold);
+  border-color: var(--line-strong);
+  background: radial-gradient(circle at 30% 30%, #241c10, #15100a);
+}
+.spread-group[data-group="triple"] .group-glyph {
+  color: var(--gold-deep);
+  border-color: rgba(154, 125, 62, 0.25);
+  background: radial-gradient(circle at 30% 30%, #1e1a28, #120e18);
+}
+.spread-group[data-group="cross"] .group-glyph {
+  color: #8a6d3b;
+  border-color: rgba(138, 109, 59, 0.25);
+  background: radial-gradient(circle at 30% 30%, #201418, #14090c);
+}
+.spread-group[data-group="celtic"] .group-glyph {
+  color: #6b5324;
+  border-color: rgba(107, 83, 36, 0.25);
+  background: radial-gradient(circle at 30% 30%, #1a1420, #0e0a14);
+}
+.group-title {
+  font-family: var(--font-display); font-size: 16px; color: var(--ink-sub);
+  letter-spacing: 0.04em; text-transform: uppercase;
+}
 .group-count {
   font-size: 12px; color: var(--ink-sub); background: rgba(255, 255, 255, 0.06);
   border-radius: 999px; padding: 1px 9px; line-height: 1.7;
@@ -225,10 +291,12 @@ body {
 }
 .spread-card:active { transform: scale(0.98); border-color: var(--gold-deep); }
 .spread-ico {
-  width: 46px; height: 46px; flex: none; display: grid; place-items: center;
-  font-size: 24px; border-radius: 12px;
-  background: linear-gradient(160deg, var(--gold-deep), transparent);
+  width: 34px; height: 34px; flex: none; display: grid; place-items: center;
+  font-size: 15px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: radial-gradient(circle at 30% 30%, #201830, #120e18);
   color: var(--gold);
+  filter: sepia(0.3) saturate(0.7) brightness(0.9);
 }
 .spread-body { flex: 1; }
 .spread-name { font-family: var(--font-display); font-size: 21px; font-weight: 600; color: var(--gold); }
@@ -259,7 +327,12 @@ body {
 
 /* Базовая раскладка — компактная сетка для телефона. */
 .table-cards { display: grid; gap: 12px; justify-content: center; padding: 4px 0 12px; }
-.table-cards.layout-line { grid-auto-flow: column; grid-auto-columns: minmax(88px, 116px); overflow-x: auto; }
+.table-cards.layout-line {
+  grid-auto-flow: column; grid-auto-columns: minmax(88px, 116px); overflow-x: auto;
+  scroll-snap-type: x mandatory; scroll-padding-inline: 16px;
+  scrollbar-width: thin;
+}
+.table-cards.layout-line > * { scroll-snap-align: center; }
 .table-cards.layout-grid { grid-template-columns: repeat(3, minmax(84px, 1fr)); }
 /* Карта дня — одна крупная карта по центру. */
 .table-cards.layout-single { grid-template-columns: min(64vw, 240px); justify-content: center; }
@@ -346,17 +419,18 @@ body {
 /* Декоративная заглушка — только когда реальной картинки нет. */
 .face.back.noimg {
   background:
-    repeating-linear-gradient(45deg, rgba(217,192,138,0.06) 0 8px, transparent 8px 16px),
+    repeating-linear-gradient(45deg, var(--tint) 0 8px, transparent 8px 16px),
     radial-gradient(120% 90% at 50% 0%, var(--gold-deep), transparent 72%);
 }
 .face.front { transform: rotateY(180deg); }
 .tcard:active .tcard-inner { filter: brightness(1.05); }
 
-.rev-badge {
-  position: absolute; left: 6px; bottom: 6px; z-index: 2;
-  font-size: 9px; font-weight: 700; letter-spacing: 0.02em;
-  color: var(--bg); background: var(--gold);
-  padding: 2px 6px; border-radius: 999px; opacity: 0.92;
+.orient-flag {
+  position: absolute; top: 6px; left: 6px; z-index: 2;
+  font-size: 10px; letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(0, 0, 0, 0.38);
+  padding: 2px 8px; border-radius: 999px;
 }
 
 /* ---- Interpretation / deep ---- */
@@ -395,6 +469,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .interp-caret { animation: none; }
   .interp-rest { opacity: 1; transform: none; transition: none; }
+  .group-chevron { transition: none; }
 }
 
 /* ---- Premium buttons ---- */
@@ -431,6 +506,7 @@ body {
 .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 5px; }
 .bubble.card { align-self: flex-start; background: var(--panel); border: 1px solid var(--panel-border); color: var(--ink); border-bottom-left-radius: 5px; }
 .bubble.card.typing { color: var(--ink-sub); font-style: italic; }
+.bubble.system { align-self: center; background: transparent; border: none; color: var(--ink-sub); font-size: 12.5px; text-align: center; font-style: italic; }
 .chat-turns { text-align: center; font-size: 11.5px; color: var(--ink-sub); padding-bottom: 6px; }
 .chat-form { display: flex; gap: 8px; padding: 10px 0 4px; }
 .chat-input {
@@ -486,6 +562,15 @@ body {
 .hist-cards { font-size: 12.5px; color: var(--ink-sub); margin-top: 4px; }
 .empty-note { text-align: center; color: var(--ink-sub); font-size: 14px; padding: 40px 20px; }
 
+/* Полноэкранная заглушка «открой внутри Telegram» (screen-noauth). */
+.empty-state {
+  text-align: center; padding: 90px 28px; color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  font-size: 15.5px; line-height: 1.55;
+}
+.empty-state .empty-emoji { font-size: 40px; margin-bottom: 6px; }
+.empty-state .empty-sub { color: var(--ink-sub); font-size: 13.5px; }
+
 /* ---- Week screen ---- */
 .week-body { display: flex; flex-direction: column; gap: 14px; }
 .week-summary { background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius); padding: 16px; white-space: pre-wrap; line-height: 1.6; font-size: 14.5px; }
@@ -502,8 +587,8 @@ body {
 }
 .theme-opt.active { border-color: var(--gold); color: var(--gold); }
 .to-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); }
-.to-noir { background: linear-gradient(135deg, #0b0a0c, #d9c08a); }
-.to-violet { background: linear-gradient(135deg, #0a0713, #7b5cff, #e9c46a); }
+.to-noir { background: linear-gradient(135deg, #0b0a0c, #d9c08a); }  /* lint-allow-literal: образец темы, цвета намеренно буквальные */
+.to-violet { background: linear-gradient(135deg, #0a0713, #7b5cff, #e9c46a); }  /* lint-allow-literal: образец темы, цвета намеренно буквальные */
 /* ── Язык: сворачивающийся список ──
    Не <select>: системный виджет в Telegram WebView рисуется по-своему на iOS
    и Android и ломает тему. Свой список — одинаковый везде. */
@@ -622,9 +707,9 @@ body {
   gap: 2px;
   padding: 14px;
   border-radius: 16px;
-  border: 1px solid var(--line, rgba(217,192,138,0.25));
-  background: var(--card, rgba(255,255,255,0.03));
-  color: var(--text, #ece6d6);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
   cursor: pointer;
   transition: transform 0.12s ease, border-color 0.2s ease;
 }
@@ -639,14 +724,14 @@ body {
   font-family: "Cormorant Garamond", serif;
   font-size: 22px;
   margin: 8px 0 12px;
-  color: var(--accent, #d9c08a);
+  color: var(--gold);
 }
 .manual-slots { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 18px; }
 .mslot {
   padding: 12px;
   border-radius: 14px;
-  border: 1px solid var(--line, rgba(217,192,138,0.22));
-  background: var(--card, rgba(255,255,255,0.03));
+  border: 1px solid var(--line);
+  background: var(--panel);
 }
 .mslot-pos { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.6; margin-bottom: 8px; }
 .mslot-row { display: flex; gap: 8px; align-items: stretch; }
@@ -657,28 +742,28 @@ body {
   gap: 8px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px dashed var(--line, rgba(217,192,138,0.4));
+  border: 1px dashed var(--line-strong);
   background: transparent;
-  color: var(--text, #ece6d6);
+  color: var(--ink);
   cursor: pointer;
   font-size: 14px;
   text-align: left;
 }
-.mslot-pick.filled { border-style: solid; background: rgba(217,192,138,0.08); }
+.mslot-pick.filled { border-style: solid; background: var(--tint); }
 .mslot-emoji { font-size: 18px; }
 .mslot-name { font-weight: 600; }
 .mslot-orient {
   flex: 0 0 auto;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid var(--line, rgba(217,192,138,0.3));
+  border: 1px solid var(--line);
   background: transparent;
-  color: var(--text, #ece6d6);
+  color: var(--ink);
   font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
 }
-.mslot-orient.rev { border-color: var(--accent, #d9c08a); color: var(--accent, #d9c08a); }
+.mslot-orient.rev { border-color: var(--accent-2); color: var(--gold); }
 .mslot-orient:disabled { opacity: 0.35; cursor: default; }
 
 /* --- Модалка выбора карт --- */
@@ -700,20 +785,20 @@ body {
   flex-direction: column;
   padding: 16px 14px calc(14px + env(safe-area-inset-bottom, 0px));
   border-radius: 20px 20px 0 0;
-  background: var(--bg-elev, #17131d);
-  border: 1px solid var(--line, rgba(217,192,138,0.25));
+  background: var(--bg-2);
+  border: 1px solid var(--line);
   box-shadow: 0 -8px 30px rgba(0,0,0,0.5);
 }
 .picker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.picker-title { font-family: "Cormorant Garamond", serif; font-size: 20px; color: var(--accent, #d9c08a); }
-.picker-close { background: none; border: none; color: var(--text, #ece6d6); font-size: 26px; line-height: 1; cursor: pointer; opacity: 0.7; }
+.picker-title { font-family: var(--font-display); font-size: 20px; color: var(--gold); }
+.picker-close { background: none; border: none; color: var(--ink); font-size: 26px; line-height: 1; cursor: pointer; opacity: 0.7; }
 .picker-search {
   width: 100%;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid var(--line, rgba(217,192,138,0.3));
+  border: 1px solid var(--line);
   background: rgba(255,255,255,0.04);
-  color: var(--text, #ece6d6);
+  color: var(--ink);
   font-size: 14px;
   margin-bottom: 10px;
 }
@@ -722,14 +807,14 @@ body {
   flex: 0 0 auto;
   padding: 6px 12px;
   border-radius: 999px;
-  border: 1px solid var(--line, rgba(217,192,138,0.3));
+  border: 1px solid var(--line);
   background: transparent;
-  color: var(--text, #ece6d6);
+  color: var(--ink);
   font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
 }
-.psuit.active { background: var(--accent, #d9c08a); color: #1a1520; border-color: var(--accent, #d9c08a); font-weight: 600; }
+.psuit.active { background: var(--gold); color: var(--bg); border-color: var(--gold); font-weight: 600; }
 .picker-grid {
   overflow-y: auto;
   display: grid;
@@ -743,9 +828,9 @@ body {
   gap: 8px;
   padding: 10px;
   border-radius: 12px;
-  border: 1px solid var(--line, rgba(217,192,138,0.2));
+  border: 1px solid var(--line);
   background: rgba(255,255,255,0.03);
-  color: var(--text, #ece6d6);
+  color: var(--ink);
   font-size: 13px;
   cursor: pointer;
   text-align: left;
@@ -768,7 +853,7 @@ body {
   position: relative;
   aspect-ratio: 1 / 1;
   border-radius: 10px;
-  border: 1px solid var(--line, rgba(217,192,138,0.15));
+  border: 1px solid var(--line);
   background: rgba(255,255,255,0.02);
   display: flex;
   flex-direction: column;
@@ -778,9 +863,9 @@ body {
   overflow: hidden;
 }
 .cal-cell.blank { border: none; background: none; }
-.cal-cell.has { background: rgba(217,192,138,0.08); border-color: var(--line, rgba(217,192,138,0.3)); }
-.cal-cell.locked { border-color: var(--accent, #d9c08a); box-shadow: inset 0 0 0 1px rgba(217,192,138,0.4); }
-.cal-cell.today { outline: 1px solid var(--accent, #d9c08a); outline-offset: -1px; }
+.cal-cell.has { background: var(--tint); border-color: var(--line); }
+.cal-cell.locked { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.cal-cell.today { outline: 1px solid var(--gold); outline-offset: -1px; }
 .cal-cell.clickable { cursor: pointer; }
 .cal-cell.clickable:active { transform: scale(0.95); }
 .cal-num { font-size: 11px; opacity: 0.55; position: absolute; top: 3px; left: 5px; }
@@ -944,7 +1029,7 @@ body {
 .reader-action {
   margin-top: 12px; width: 100%;
   padding: 10px 12px; border-radius: var(--radius-sm);
-  background: var(--gold); color: #1a1206; border: none;
+  background: var(--gold); color: var(--bg); border: none;
   font-family: var(--font-ui); font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .reader-action:disabled {
@@ -958,9 +1043,9 @@ body {
 /* Coins pill в топбаре */
 .coins-pill {
   display: inline-flex; align-items: center; gap: 4px;
-  border: 1px solid var(--line, rgba(255,255,255,.14));
-  background: rgba(212,175,55,.12);
-  color: var(--text, #eee);
+  border: 1px solid var(--line);
+  background: var(--glow);
+  color: var(--ink);
   border-radius: 999px; padding: 3px 9px; font-size: 13px; font-weight: 600;
   cursor: pointer; line-height: 1;
 }
@@ -1010,22 +1095,22 @@ body {
   display: flex; align-items: baseline; gap: 6px; margin: 4px 0 2px;
 }
 .quests-coins-head .qch-emoji { font-size: 22px; }
-.quests-coins-head .qch-balance { font-size: 28px; font-weight: 800; color: #e7c65a; }
+.quests-coins-head .qch-balance { font-size: 28px; font-weight: 800; color: var(--gold); }
 .quests-coins-head .qch-label { font-size: 14px; opacity: .7; }
 .screen-sub { font-size: 13px; opacity: .7; margin: 2px 0 14px; }
 
 .quests-prices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .qprice {
   display: flex; flex-direction: column; gap: 2px;
-  border: 1px solid var(--line, rgba(255,255,255,.12));
+  border: 1px solid var(--line);
   border-radius: 12px; padding: 8px 12px; background: rgba(255,255,255,.03);
 }
 .qprice-name { font-size: 12px; opacity: .75; }
-.qprice-cost { font-size: 14px; font-weight: 700; color: #e7c65a; }
+.qprice-cost { font-size: 14px; font-weight: 700; color: var(--gold); }
 
 .quests-list { display: flex; flex-direction: column; gap: 10px; }
 .quest-card {
-  border: 1px solid var(--line, rgba(255,255,255,.12));
+  border: 1px solid var(--line);
   border-radius: 16px; padding: 14px; background: rgba(255,255,255,.03);
 }
 .quest-card.temp { border-color: rgba(120,180,255,.35); }
@@ -1035,7 +1120,7 @@ body {
 .quest-title-wrap { flex: 1; }
 .quest-title { font-weight: 700; font-size: 14.5px; }
 .quest-desc { font-size: 12.5px; opacity: .7; margin-top: 3px; }
-.quest-reward { font-size: 13px; font-weight: 700; color: #e7c65a; white-space: nowrap; }
+.quest-reward { font-size: 13px; font-weight: 700; color: var(--gold); white-space: nowrap; }
 .quest-foot { display: flex; gap: 6px; margin: 10px 0 4px; flex-wrap: wrap; }
 .quest-tag {
   font-size: 11px; padding: 2px 8px; border-radius: 999px;
@@ -1045,9 +1130,9 @@ body {
 .quest-btn {
   margin-top: 10px; width: 100%; border: none; border-radius: 12px;
   padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer;
-  background: linear-gradient(135deg, #d4af37, #b8912b); color: #1a1508;
+  background: linear-gradient(135deg, var(--gold), var(--gold-deep)); color: var(--bg);
 }
-.quest-btn:disabled { background: rgba(255,255,255,.08); color: var(--text, #ccc); cursor: default; }
+.quest-btn:disabled { background: rgba(255,255,255,.08); color: var(--ink); cursor: default; }
 .quest-btn:active:not(:disabled) { transform: scale(.98); }
 
 /* Вердикты (карта дня): зелёный/жёлтый/красный */
@@ -1070,14 +1155,14 @@ body {
 .admin-body { display: flex; flex-direction: column; gap: 16px; }
 .admin-cards { display: flex; gap: 10px; }
 .admin-stat {
-  flex: 1; border: 1px solid var(--line, rgba(255,255,255,.12));
+  flex: 1; border: 1px solid var(--line);
   border-radius: 14px; padding: 12px; text-align: center; background: rgba(255,255,255,.03);
 }
 .admin-stat-val { font-size: 22px; font-weight: 800; }
 .admin-stat-lbl { font-size: 11px; opacity: .65; margin-top: 4px; }
 .admin-h { font-size: 13px; font-weight: 700; opacity: .8; margin-bottom: 10px; }
 .admin-fb, .admin-topcards {
-  border: 1px solid var(--line, rgba(255,255,255,.12));
+  border: 1px solid var(--line);
   border-radius: 14px; padding: 14px; background: rgba(255,255,255,.03);
 }
 .admin-bars { display: flex; flex-direction: column; gap: 10px; }
@@ -1093,7 +1178,6 @@ body {
 .admin-card-row:last-child { border-bottom: none; }
 .admin-card-name { flex: 1; font-size: 13px; }
 .admin-card-cnt { font-size: 13px; font-weight: 700; opacity: .8; }
-.back-link { background: none; border: none; color: var(--accent, #d4af37); font-size: 14px; cursor: pointer; padding: 4px 0; margin-bottom: 8px; }
 
 /* ============================================================
    M9 — Gothic Rose: анимации, рубашки, интерактив
@@ -1144,7 +1228,7 @@ body {
 .bubble.card.typing { display: inline-flex; gap: 5px; align-items: center; padding: 10px 14px; }
 .bubble.card.typing .tdot {
   width: 7px; height: 7px; border-radius: 50%;
-  background: var(--gold, #d9c08a); opacity: 0.4;
+  background: var(--gold); opacity: 0.4;
   animation: tdotPulse 1.2s infinite ease-in-out;
 }
 .bubble.card.typing .tdot:nth-child(2) { animation-delay: 0.2s; }
@@ -1163,7 +1247,7 @@ body {
 }
 .stardust .dust {
   position: absolute; border-radius: 50%;
-  background: var(--gold, #e8cf94);
+  background: var(--gold);
   box-shadow: 0 0 6px 1px rgba(232, 207, 148, 0.6);
   opacity: 0; will-change: transform, opacity;
   animation-name: dustFloat; animation-iteration-count: infinite;
@@ -1180,26 +1264,26 @@ body {
 /* ---- Выбор рубашки в экране колод ---- */
 .backs-block { margin-top: 22px; }
 .backs-title {
-  font-family: var(--font-display, serif); font-size: 20px; font-weight: 600;
-  color: var(--gold, #d9c08a); margin: 0 0 4px;
+  font-family: var(--font-display); font-size: 20px; font-weight: 600;
+  color: var(--gold); margin: 0 0 4px;
 }
 .back-list {
   display: grid; grid-template-columns: repeat(2, 1fr);
   gap: 12px; margin-top: 10px;
 }
 .back-item {
-  background: var(--panel, rgba(255,255,255,0.04));
-  border: 1px solid var(--panel-border, rgba(255,255,255,0.12));
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
   border-radius: 16px; padding: 12px; text-align: center; cursor: pointer;
 }
-.back-item.selected { border-color: var(--gold, #d9c08a); box-shadow: 0 0 0 1px var(--gold, #d9c08a) inset; }
+.back-item.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
 .back-item.locked { opacity: 0.72; cursor: default; }
 .back-thumb {
   position: relative; width: 76px; height: 114px; margin: 0 auto 8px;
   border-radius: 10px; overflow: hidden;
-  border: 1px solid var(--panel-border, rgba(255,255,255,0.12));
+  border: 1px solid var(--panel-border);
   display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(120% 90% at 50% 0%, var(--gold-deep, #6b5324), transparent 70%);
+  background: radial-gradient(120% 90% at 50% 0%, var(--gold-deep), transparent 70%);
   font-size: 30px;
 }
 .back-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1208,9 +1292,9 @@ body {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   font-size: 26px; background: rgba(0,0,0,0.4);
 }
-.back-name { font-size: 13px; font-weight: 600; color: var(--ink, #efe7d4); }
-.back-status { font-size: 11px; color: var(--ink-sub, #a89f8c); margin-top: 2px; }
-.back-status.ok { color: var(--gold, #d9c08a); }
+.back-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.back-status { font-size: 11px; color: var(--ink-sub); margin-top: 2px; }
+.back-status.ok { color: var(--gold); }
 
 /* Поле ввода кодового слова из видео (задание watch_video). */
 .quest-code-wrap { margin: 8px 0 6px; }
@@ -1221,11 +1305,11 @@ body {
   border-radius: 12px;
   border: 1px solid rgba(255,255,255,.16);
   background: rgba(255,255,255,.06);
-  color: var(--text, #eee);
+  color: var(--ink);
   font-size: 15px;
 }
 .quest-code-input::placeholder { color: rgba(255,255,255,.4); }
-.quest-code-input:focus { outline: none; border-color: rgba(200,170,255,.55); }
+.quest-code-input:focus { outline: none; border-color: var(--gold-deep); }
 
 /* ===================== Крутилки времени (Android-style) ===================== */
 /* Высота элемента жёстко связана с TPICK_ITEM_H в app.js: значение читается
@@ -1236,7 +1320,7 @@ body {
   position: relative;
   display: flex; align-items: center; justify-content: center; gap: 6px;
   height: calc(var(--tpick-item) * 5);
-  border: 1px solid var(--line, rgba(217,192,138,0.18));
+  border: 1px solid var(--line);
   border-radius: 14px;
   background: rgba(255,255,255,0.03);
   overflow: hidden;
@@ -1263,14 +1347,14 @@ body {
   scroll-snap-align: center;
   transition: opacity 0.15s, color 0.15s;
 }
-.tpick-item.sel { opacity: 1; color: var(--gold, #d9c08a); font-weight: 600; }
+.tpick-item.sel { opacity: 1; color: var(--gold); font-weight: 600; }
 .tpick-sep { font-size: 22px; opacity: 0.5; }
 .tpick-hl {
   position: absolute; left: 8px; right: 8px;
   top: calc(50% - var(--tpick-item) / 2);
   height: var(--tpick-item);
-  border-top: 1px solid var(--line, rgba(217,192,138,0.28));
-  border-bottom: 1px solid var(--line, rgba(217,192,138,0.28));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   pointer-events: none;
 }
 
@@ -1284,12 +1368,12 @@ body {
 }
 .cal-upcoming {
   margin-top: 14px; padding: 10px 12px;
-  border: 1px solid var(--line, rgba(217,192,138,0.15));
+  border: 1px solid var(--line);
   border-radius: 12px; background: rgba(255,255,255,0.02);
 }
 .cal-up-title {
   font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
-  color: var(--gold, #d9c08a); margin-bottom: 6px;
+  color: var(--gold); margin-bottom: 6px;
 }
 .cal-up-row { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }
 .cal-up-name { flex: 1; }
@@ -1302,21 +1386,21 @@ body {
 }
 .sheet-card {
   position: relative;
-  width: 100%; max-width: var(--maxw, 560px);
+  width: 100%; max-width: var(--maxw);
   border-radius: 18px 18px 0 0;
-  border: 1px solid var(--line, rgba(217,192,138,0.2));
-  background: var(--bg-card, #14110d);
-  padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
 }
 .sheet-close {
   position: absolute; top: 8px; right: 10px;
   background: none; border: none; color: inherit; font-size: 24px; opacity: 0.6;
 }
-.sheet-title { font-family: var(--font-display); font-size: 18px; color: var(--gold, #d9c08a); }
+.sheet-title { font-family: var(--font-display); font-size: 18px; color: var(--gold); }
 .sheet-sub { font-size: 13px; opacity: 0.7; margin-bottom: 10px; }
 .rw-row {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 0; border-top: 1px solid var(--line, rgba(255,255,255,0.08));
+  padding: 10px 0; border-top: 1px solid var(--line);
 }
 .rw-row.claimed { opacity: 0.55; }
 .rw-emoji { font-size: 22px; }
@@ -1324,3 +1408,429 @@ body {
 .rw-title { font-size: 14px; font-weight: 600; }
 .rw-desc { font-size: 12px; opacity: 0.6; }
 .rw-state { font-size: 12px; opacity: 0.6; }
+
+
+/* ============================================================
+   M10 — Premium-пас: стекло, свечение, hero «Карта дня»
+   Темы по-прежнему отличаются только цветом и набором глифов:
+   весь новый декор живёт на переменных темы.
+   ============================================================ */
+
+/* ---- Переменные тем: «стеклянная» панель + акценты ---- */
+[data-theme="noir"] {
+  --panel: linear-gradient(170deg, rgba(217, 192, 138, 0.05), rgba(217, 192, 138, 0.012) 45%, rgba(0, 0, 0, 0.14)), rgba(25, 20, 27, 0.5);
+  --gold-hi: #f4e0b0;
+  --cta-ink: #211807;
+  --halo: rgba(217, 192, 138, 0.2);
+  --shadow-1: 0 12px 34px rgba(0, 0, 0, 0.42);
+  --blur: 18px;
+}
+[data-theme="violet"] {
+  --panel: linear-gradient(170deg, rgba(165, 139, 255, 0.055), rgba(165, 139, 255, 0.015) 45%, rgba(0, 0, 0, 0.14)), rgba(26, 19, 46, 0.48);
+  --gold-hi: #f6dc8e;
+  --cta-ink: #241a06;
+  --halo: rgba(123, 92, 255, 0.26);
+  --shadow-1: 0 12px 34px rgba(0, 0, 0, 0.46);
+  --blur: 18px;
+}
+
+/* ---- Атмосфера: три мягких ауры вместо одной ---- */
+.bg-glow {
+  background:
+    radial-gradient(60% 42% at 50% -8%, var(--glow), transparent 70%),
+    radial-gradient(42% 30% at 90% 14%, var(--glow), transparent 74%),
+    radial-gradient(48% 32% at 4% 88%, var(--glow), transparent 76%);
+}
+.brand-mark { text-shadow: 0 0 14px var(--glow); }
+
+/* ---- Стеклянные поверхности ----
+   Одна общая rules-группа для всех «панелей»: blur фона + глубокая тень +
+   верхняя светлая кромка. Отдельные selected-состояния ниже. */
+.group-head, .spread-card, .reader-pill, .rank-box, .deck-cta,
+.week-banner, .premium-banner, .quests-banner, .interp-block, .deep-text,
+.week-summary, .set-group, .hist-item, .deck-item, .reader-card, .quest-card,
+.q-sheet-card, .stars, .admin-stat, .admin-fb, .admin-topcards {
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.45);
+  backdrop-filter: blur(var(--blur)) saturate(1.45);
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+}
+.deck-item.selected, .back-item.selected {
+  box-shadow: var(--shadow-1), inset 0 0 0 1px var(--gold);
+}
+.reader-card.selected { border-color: var(--gold); }
+
+/* Премиальные кнопки — тёплое свечение под золотым градиентом. */
+.btn-premium {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4), 0 0 24px var(--glow);
+}
+.btn-premium:disabled { box-shadow: none; }
+
+/* ---- Hero «Карта дня» ---- */
+.day-hero {
+  position: relative; overflow: hidden;
+  display: flex; align-items: stretch; gap: 12px;
+  width: 100%; min-height: 198px;
+  margin: 4px 0 16px; padding: 20px 14px 18px 20px;
+  border-radius: 26px;
+  border: 1px solid var(--panel-border);
+  background:
+    radial-gradient(85% 90% at 82% 18%, var(--halo), transparent 62%),
+    var(--panel);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.45);
+  backdrop-filter: blur(var(--blur)) saturate(1.45);
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  cursor: pointer; text-align: left; color: var(--ink);
+  font-family: var(--font-ui);
+  transition: transform 0.16s ease, border-color 0.18s ease;
+}
+.day-hero:active { transform: scale(0.985); border-color: var(--gold-deep); }
+/* Золотая нить по нижней кромке */
+.day-hero::after {
+  content: ""; position: absolute; left: 10%; right: 10%; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-strong) 50%, transparent);
+  pointer-events: none;
+}
+/* Водяной глиф темы — огромный полумесяц за текстом */
+.day-hero-glyph {
+  position: absolute; top: -26px; left: -12px;
+  font-size: 150px; line-height: 1; color: var(--gold); opacity: 0.06;
+  pointer-events: none; -webkit-user-select: none; user-select: none;
+}
+.day-hero-main {
+  position: relative; z-index: 1; flex: 1; min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding-top: 2px;
+}
+.day-hero-eyebrow {
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.24em;
+  text-transform: uppercase; color: var(--ink-sub);
+}
+.day-hero-title {
+  font-family: var(--font-display); font-weight: 600;
+  font-size: clamp(27px, 8.4vw, 36px); line-height: 1.04; letter-spacing: 0.01em;
+  color: var(--gold);
+  background: linear-gradient(115deg, var(--gold-hi) 8%, var(--gold) 55%, var(--gold-deep) 105%);
+  -webkit-background-clip: text; background-clip: text;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .day-hero-title { -webkit-text-fill-color: transparent; }
+}
+.day-hero-sub { font-size: 12.5px; color: var(--ink-sub); }
+.day-hero-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.day-hero-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 700; line-height: 1;
+  color: var(--gold); background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--panel-border);
+  padding: 7px 11px; border-radius: 999px;
+}
+.day-hero-chip::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--gold); box-shadow: 0 0 8px var(--glow);
+}
+.day-hero-chip.empty { color: var(--accent-2); }
+.day-hero-chip.empty::before { background: var(--accent-2); box-shadow: none; }
+.day-hero-cta {
+  font-size: 13px; font-weight: 800; letter-spacing: 0.02em; line-height: 1;
+  color: var(--cta-ink);
+  background: linear-gradient(135deg, var(--gold-hi), var(--gold) 45%, var(--gold-deep));
+  padding: 9px 16px; border-radius: 999px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), 0 0 22px var(--glow);
+}
+.day-hero.done .day-hero-cta {
+  background: rgba(255, 255, 255, 0.05); color: var(--ink-sub);
+  box-shadow: inset 0 0 0 1px var(--panel-border);
+}
+/* Рубашка карты: реальная картинка или CSS-орнамент, лёгкая левитация */
+.day-hero-card {
+  position: relative; flex: none; align-self: center;
+  width: clamp(88px, 26vw, 108px); aspect-ratio: 2 / 3;
+  margin-right: 4px; z-index: 1;
+  transform: rotate(7deg);
+  animation: heroFloat 6.5s ease-in-out infinite;
+}
+.day-hero-card-halo {
+  position: absolute; inset: -38%;
+  background: radial-gradient(closest-side, var(--halo), transparent 72%);
+  filter: blur(10px);
+}
+.day-hero-card img {
+  position: relative; width: 100%; height: 100%; object-fit: cover; display: block;
+  border-radius: 12px; border: 1px solid var(--line-strong);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55), 0 0 26px var(--glow);
+}
+.day-hero-card-glyph {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  border-radius: 12px; border: 1px solid var(--line-strong);
+  background:
+    repeating-linear-gradient(45deg, var(--tint) 0 7px, transparent 7px 14px),
+    radial-gradient(120% 95% at 50% 0%, var(--gold-deep), transparent 74%),
+    rgba(0, 0, 0, 0.25);
+  color: var(--gold); font-size: clamp(30px, 9vw, 40px);
+  text-shadow: 0 0 16px var(--glow);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+}
+@keyframes heroFloat {
+  0%, 100% { transform: rotate(7deg) translateY(0); }
+  50%      { transform: rotate(5.5deg) translateY(-7px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .day-hero-card { animation: none; }
+}
+
+/* ---- Группы раскладов: градиентная вуаль + свечение глифов ---- */
+.group-head {
+  background: linear-gradient(120deg, var(--tint), transparent 55%), var(--panel);
+}
+.spread-group[data-group] .group-head::before {
+  background: linear-gradient(180deg, var(--gold), var(--gold-deep));
+}
+.spread-group[data-group="triple"] .group-head::before { opacity: 0.75; }
+.spread-group[data-group="cross"]  .group-head::before { opacity: 0.55; }
+.spread-group[data-group="celtic"] .group-head::before { opacity: 0.4; }
+.spread-group[data-group="daily"] .group-glyph,
+.spread-group[data-group="triple"] .group-glyph,
+.spread-group[data-group="cross"] .group-glyph,
+.spread-group[data-group="celtic"] .group-glyph {
+  color: var(--gold);
+  border-color: var(--line);
+  background: radial-gradient(circle at 32% 28%, var(--tint), rgba(0, 0, 0, 0.26) 135%);
+  text-shadow: 0 0 12px var(--glow);
+}
+.group-chevron { text-shadow: 0 0 12px var(--glow); }
+.spread-ico {
+  filter: none;
+  color: var(--gold);
+  border-color: var(--line);
+  background: radial-gradient(circle at 32% 28%, var(--tint), rgba(0, 0, 0, 0.24) 135%);
+  text-shadow: 0 0 10px var(--glow);
+}
+
+/* ---- Баннеры на главной ---- */
+/* Premium: медленный проблеск по стеклу */
+.premium-banner {
+  position: relative; overflow: hidden;
+  border-color: var(--line-strong);
+  background:
+    radial-gradient(90% 130% at 12% 50%, var(--halo), transparent 60%),
+    var(--panel);
+}
+.premium-banner .pb-star { text-shadow: 0 0 14px var(--glow); }
+.premium-banner::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.07) 46%, transparent 60%);
+  transform: translateX(-130%);
+  animation: pbShimmer 5s ease-in-out 1.4s infinite;
+}
+@keyframes pbShimmer {
+  0% { transform: translateX(-130%); }
+  55%, 100% { transform: translateX(130%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .premium-banner::after { animation: none; opacity: 0; }
+}
+/* Моя неделя — лунная вуаль слева */
+.week-banner {
+  background:
+    radial-gradient(80% 130% at 0% 50%, var(--tint), transparent 58%),
+    var(--panel);
+}
+.wb-bar { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); }
+
+/* ---- Таббар: матовое стекло + свечение активной вкладки ---- */
+.tabbar {
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.3) 30%), rgba(0, 0, 0, 0.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+}
+.tab .tab-ico { font-size: 19px; line-height: 1; }
+.tab.active {
+  color: var(--gold);
+  text-shadow: 0 0 16px var(--glow);
+}
+.tab.active .tab-ico { text-shadow: 0 0 14px var(--glow), 0 0 4px var(--glow); }
+
+/* ---- Оверлей — тоже стекло ---- */
+.overlay {
+  background: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+
+/* ============================================================
+   M11 — Главная: ряд виджетов, плоские пункты, пара «неделя+колода»
+   ============================================================ */
+
+/* ---- «Трактователь» + звание: один ряд из двух виджетов ---- */
+.hero-widgets {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  margin: 0 0 12px;
+}
+.hero-widgets .reader-pill,
+.hero-widgets .rank-box {
+  position: relative;
+  flex-direction: column; align-items: flex-start; gap: 3px;
+  margin: 0; padding: 13px 14px;
+  min-height: 118px;
+}
+/* Шевроны — маленький уголок в правом верхнем углу виджета */
+.hero-widgets .reader-pill-chevron,
+.hero-widgets .rank-chevron {
+  position: absolute; top: 12px; right: 12px;
+  font-size: 16px; opacity: 0.5;
+}
+/* Трактователь: иконка → подпись → имя */
+.hero-widgets .reader-pill-emoji { font-size: 24px; line-height: 1; }
+.hero-widgets .reader-pill-main { gap: 2px; }
+.hero-widgets .reader-pill-label { font-size: 9.5px; }
+.hero-widgets .reader-pill-name { font-size: 16px; white-space: normal; }
+/* Звание: иконка → имя → степень → бар → подпись */
+.hero-widgets .rank-emoji {
+  width: auto; height: auto; background: none; border-radius: 0;
+  font-size: 24px; line-height: 1; padding: 0;
+}
+.hero-widgets .rank-main { gap: 1px; }
+.hero-widgets .rank-title { font-size: 16px; }
+.hero-widgets .rank-degree { font-size: 9.5px; }
+.hero-widgets .rank-bar { margin: 5px 0 4px; width: 100%; }
+.hero-widgets .rank-sub { font-size: 10px; line-height: 1.3; }
+
+/* ---- Одиночные расклады без аккордеона ---- */
+.spread-flat { margin-top: 2px; }
+.spread-groups .spread-flat + .spread-group,
+.spread-groups .spread-group + .spread-flat,
+.spread-groups .spread-flat + .spread-flat { margin-top: 2px; }
+
+/* ---- Ровный ритм аккордеона ----
+   Расстояние после последней карточки списка = расстоянию между карточками
+   внутри списка (12px): внешний gap выровнен, лишних нижних отступов нет. */
+.spread-groups { gap: 12px; }
+.group-list { margin-bottom: 0; }
+
+/* ---- SVG-иконки-метафоры в кружках ---- */
+.spread-ico svg,
+.group-glyph svg {
+  width: 17px; height: 17px; display: block;
+}
+.spread-ico.ico-svg,
+.group-glyph.ico-svg { text-shadow: none; }
+
+/* ---- Колоды: витрина в паре с «Моей неделей» ----
+   Обе карточки — тип «зайти посмотреть»: 50/50 в одной строке,
+   одинаковая высота (grid stretch). Не бледнее соседей. */
+.home-pair {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  margin-top: 12px;
+}
+.home-pair .week-banner { margin-top: 0; height: 100%; }
+.home-pair.pair-single .deck-vitrine { grid-column: 1 / -1; }
+.deck-vitrine {
+  position: relative;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  width: 100%; height: 100%; box-sizing: border-box;
+  margin: 0; padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius); cursor: pointer; text-align: left; color: var(--ink);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.45);
+  backdrop-filter: blur(var(--blur)) saturate(1.45);
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  transition: transform 0.14s ease, border-color 0.18s ease;
+}
+.deck-vitrine:active { transform: scale(0.985); }
+.deck-vitrine .deck-cta-chevron {
+  position: absolute; top: 12px; right: 12px;
+  font-size: 16px; color: var(--ink-sub); opacity: 0.5;
+}
+.dv-thumb {
+  position: relative; flex: none; width: 38px; height: 57px;
+  border-radius: 7px; overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background:
+    repeating-linear-gradient(45deg, var(--tint) 0 5px, transparent 5px 10px),
+    radial-gradient(120% 95% at 50% 0%, var(--gold-deep), transparent 74%),
+    rgba(0, 0, 0, 0.25);
+  display: grid; place-items: center;
+  color: var(--gold); font-size: 16px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+.dv-thumb img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+.dv-thumb-glyph { text-shadow: 0 0 10px var(--glow); }
+.deck-vitrine .deck-cta-main { gap: 2px; min-width: 0; }
+.deck-vitrine .deck-cta-label { font-size: 9.5px; }
+.dv-name {
+  font-family: var(--font-display); font-size: 17px; font-weight: 600;
+  color: var(--gold); line-height: 1.1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.dv-sub { font-size: 10.5px; color: var(--ink-sub); line-height: 1.3; }
+.dv-new {
+  position: absolute; top: 10px; right: 36px;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.08em; line-height: 1;
+  color: var(--cta-ink);
+  background: linear-gradient(135deg, var(--gold-hi), var(--gold));
+  padding: 3px 7px; border-radius: 999px;
+  box-shadow: 0 0 12px var(--glow);
+}
+@media (hover: hover) {
+  .deck-vitrine:hover { transform: scale(1.02); border-color: var(--gold-deep); }
+}
+
+
+/* ============================================================
+   Доступность: фокус, размер мишеней, спокойный режим
+   Блок идёт последним нарочно: он перекрывает ранние правила
+   без гонки специфичностей и !important.
+   ============================================================ */
+
+/*  Кольцо только для клавиатуры: мышь и палец его не видят. */
+:focus-visible,
+.q-input:focus-visible,
+.chat-input:focus-visible,
+.q-sheet-input:focus-visible,
+.quest-code-input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/*  Заголовок для читалки экрана там, где визуально его нет. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/*  44px — не красота, а размер подушечки пальца. Вид не меняем,
+    растит только зона попадания. */
+.back-link {
+  display: inline-flex; align-items: center;
+  min-height: 44px; padding: 6px 2px;
+}
+.btn-mini {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px;
+}
+.picker-close,
+.sheet-close {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px;
+}
+/*  Кружок очистки остаётся 26px, но ловит палец на 44px вокруг. */
+.q-clear::after {
+  content: ""; position: absolute; inset: -9px; border-radius: 50%;
+}
+
+/*  Спокойный режим накрывает всё сразу: fade при смене экрана,
+    spin, tdotPulse, giftPulse и переворот карты включительно. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

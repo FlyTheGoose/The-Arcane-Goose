@@ -2,7 +2,7 @@
 <html lang="ru" data-theme="noir">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Таро · Мистика</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -32,29 +32,64 @@
     </header>
 
     <main class="scroll">
+      <!-- Показывается вместо home, когда мини-приложение открыто вне Telegram
+           (нет initData — все запросы получат 401). См. boot() в app.js. -->
+      <section id="screen-noauth" class="screen">
+        <div class="empty-state">
+          <div class="empty-emoji">🔮</div>
+          <p>Это мини-приложение открывается внутри Telegram.</p>
+          <p class="empty-sub">Запусти бота и нажми «Открыть приложение».</p>
+        </div>
+      </section>
       <!-- ================= HOME ================= -->
       <section id="screen-home" class="screen active">
         <div class="hero">
-          <!-- Выбор трактователя — слим-бар над званием. Тап — к трактователям. -->
-          <button id="reader-pill" class="reader-pill" data-nav="readers">
-            <span id="reader-pill-emoji" class="reader-pill-emoji">🔮</span>
-            <span class="reader-pill-main">
-              <span class="reader-pill-label">Трактователь</span>
-              <span id="reader-pill-name" class="reader-pill-name">Таролог</span>
+          <h1 class="sr-only">Таро — расклады</h1>
+
+          <!-- Карта дня — крупный hero-баннер с рубашкой карты.
+               Тап → вопрос-шторка → расклад single. Чип лимита обновляет
+               renderLimits() по data-chip, как у обычных карточек. -->
+          <button id="day-hero" class="day-hero" type="button">
+            <span class="day-hero-glyph" data-glyph="hero-daily" aria-hidden="true">☾</span>
+            <span class="day-hero-main">
+              <span class="day-hero-eyebrow" data-i18n="ui.day_hero_eyebrow">Сегодня</span>
+              <span class="day-hero-title" data-i18n="ui.day_hero_title">Карта дня</span>
+              <span class="day-hero-sub" data-i18n="ui.day_hero_sub">Одна карта — совет на весь день</span>
+              <span class="day-hero-row">
+                <span id="day-hero-chip" class="day-hero-chip" data-chip="spread_single">…</span>
+                <span class="day-hero-cta" data-i18n="ui.day_hero_cta">Разложить</span>
+              </span>
             </span>
-            <span class="reader-pill-chevron">›</span>
-          </button>
-          <!-- Присвоенное звание вместо приветствия по имени. Тап — в коллекцию. -->
-          <button id="rank-box" class="rank-box" data-nav="collection">
-            <span id="rank-emoji" class="rank-emoji">🥚</span>
-            <span class="rank-main">
-              <span id="rank-title" class="rank-title">Гусёнок</span>
-              <span id="rank-degree" class="rank-degree">Степень XIII</span>
-              <span class="rank-bar"><span id="rank-bar-fill" class="rank-bar-fill"></span></span>
-              <span id="rank-sub" class="rank-sub">0 карт открыто</span>
+            <span class="day-hero-card" aria-hidden="true">
+              <span class="day-hero-card-halo"></span>
+              <img id="day-hero-back" alt="" hidden />
+              <span class="day-hero-card-glyph">✧</span>
             </span>
-            <span class="rank-chevron">›</span>
           </button>
+
+          <!-- Трактователь + звание: один горизонтальный ряд из двух
+               виджетов-карточек, чтобы не дробить экран по вертикали. -->
+          <div class="hero-widgets">
+            <button id="reader-pill" class="reader-pill" data-nav="readers">
+              <span id="reader-pill-emoji" class="reader-pill-emoji">🔮</span>
+              <span class="reader-pill-main">
+                <span class="reader-pill-label">Трактователь</span>
+                <span id="reader-pill-name" class="reader-pill-name">Таролог</span>
+              </span>
+              <span class="reader-pill-chevron">›</span>
+            </button>
+            <button id="rank-box" class="rank-box" data-nav="collection">
+              <span id="rank-emoji" class="rank-emoji">🥚</span>
+              <span class="rank-main">
+                <span id="rank-title" class="rank-title">Гусёнок</span>
+                <span id="rank-degree" class="rank-degree">Степень XIII</span>
+                <span class="rank-bar"><span id="rank-bar-fill" class="rank-bar-fill"></span></span>
+                <span id="rank-sub" class="rank-sub">0 карт открыто</span>
+              </span>
+              <span class="rank-chevron">›</span>
+            </button>
+          </div>
+
           <p class="hero-sub">Выбери расклад — и задай вопрос, если хочешь</p>
         </div>
 
@@ -62,21 +97,29 @@
           <div class="empty-note">Загружаю расклады…</div>
         </div>
 
-        <!-- Выбор колоды — полноценная кнопка под раскладами. -->
-        <button id="deck-pill" class="deck-cta" data-nav="decks">
-          <span id="deck-pill-emoji" class="deck-cta-emoji">🎴</span>
-          <span class="deck-cta-main">
-            <span class="deck-cta-label">Колоды</span>
-            <span id="deck-pill-name" class="deck-cta-name">Классическая</span>
-          </span>
-          <span class="deck-cta-chevron">›</span>
-        </button>
+        <!-- «Моя неделя» + «Колода» — пара карточек одного типа
+             («зайти посмотреть»), 50/50, сразу после списка раскладов. -->
+        <div class="home-pair">
+          <button id="week-banner" class="week-banner" data-nav="week" hidden>
+            <div class="wb-title">🌙 Моя неделя</div>
+            <div id="week-desc" class="wb-desc">Дней: 0/5</div>
+            <div class="wb-bar"><span id="week-bar"></span></div>
+          </button>
 
-        <button id="week-banner" class="week-banner" data-nav="week" hidden>
-          <div class="wb-title">🌙 Моя неделя</div>
-          <div id="week-desc" class="wb-desc">Дней: 0/5</div>
-          <div class="wb-bar"><span id="week-bar"></span></div>
-        </button>
+          <button id="deck-pill" class="deck-vitrine" data-nav="decks">
+            <span class="dv-thumb" aria-hidden="true">
+              <img id="deck-pill-back" alt="" hidden />
+              <span class="dv-thumb-glyph">✧</span>
+            </span>
+            <span class="deck-cta-main">
+              <span class="deck-cta-label">Колода</span>
+              <span id="deck-pill-name" class="dv-name">Gothic Rose</span>
+              <span id="deck-pill-sub" class="dv-sub">В коллекции 2 колоды</span>
+            </span>
+            <span id="deck-new-badge" class="dv-new" hidden>New</span>
+            <span class="deck-cta-chevron">›</span>
+          </button>
+        </div>
 
         <button id="premium-banner" class="premium-banner" data-nav="settings" hidden>
           <div class="pb-star">⭐</div>
@@ -100,7 +143,7 @@
       <!-- ================= TABLE (draw + reveal + interpret) ================= -->
       <section id="screen-table" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 id="table-title" class="screen-title" data-i18n="ui.title_spread">Расклад</h2>
+        <h1 id="table-title" class="screen-title" data-i18n="ui.title_spread">Расклад</h1>
         <p id="table-question" class="result-question"></p>
         <div id="table-hint" class="table-hint">Нажми на каждую карту, чтобы открыть её</div>
         <div id="table-cards" class="table-cards"></div>
@@ -130,7 +173,7 @@
       <!-- ================= MANUAL (ручной ввод) ================= -->
       <section id="screen-manual" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 class="screen-title" data-i18n="ui.title_manual">🎴 Ручной ввод</h2>
+        <h1 class="screen-title" data-i18n="ui.title_manual">◈ Ручной ввод</h1>
         <p class="screen-sub">Выбери расклад, затем укажи карты, которые выпали у тебя вживую.</p>
         <div id="manual-spreads" class="spread-groups"></div>
 
@@ -151,7 +194,7 @@
       <!-- ================= CALENDAR ================= -->
       <section id="screen-calendar" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 class="screen-title" data-i18n="ui.title_calendar">📅 Календарь дня</h2>
+        <h1 class="screen-title" data-i18n="ui.title_calendar">☾ Календарь дня</h1>
         <p class="screen-sub">Карты дня за последние недели. 🔒 — зафиксированная, остальные — авто.</p>
         <div id="cal-grid" class="cal-grid"></div>
         <div class="cal-legend">Нажми на день с картой, чтобы открыть тот расклад. 🎁 — награда за день.</div>
@@ -188,7 +231,7 @@
       <!-- ================= DECKS ================= -->
       <section id="screen-decks" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 class="screen-title" data-i18n="ui.title_decks">Колоды</h2>
+        <h1 class="screen-title" data-i18n="ui.title_decks">Колоды</h1>
         <p class="screen-sub">Выбери стиль карт. Новые колоды будут появляться здесь.</p>
         <div id="deck-list" class="deck-list"></div>
         <div id="backs-block" class="backs-block" hidden>
@@ -201,21 +244,21 @@
       <!-- ================= HISTORY ================= -->
       <section id="screen-history" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 class="screen-title" data-i18n="ui.title_history">История</h2>
+        <h1 class="screen-title" data-i18n="ui.title_history">История</h1>
         <div id="hist-list" class="hist-list"></div>
       </section>
 
       <!-- ================= WEEK ================= -->
       <section id="screen-week" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 class="screen-title" data-i18n="ui.title_week">🌙 Моя неделя</h2>
+        <h1 class="screen-title" data-i18n="ui.title_week">✩ Моя неделя</h1>
         <div id="week-body" class="week-body"></div>
       </section>
 
       <!-- ================= COLLECTION ================= -->
       <section id="screen-collection" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 class="screen-title" data-i18n="ui.title_collection">🃏 Коллекция</h2>
+        <h1 class="screen-title" data-i18n="ui.title_collection">❖ Коллекция</h1>
         <p class="screen-sub">Открыто <span id="coll-count" class="coll-count">0 / 0</span> — карты, которые тебе выпадали.</p>
         <div id="coll-grid" class="coll-grid"></div>
       </section>
@@ -223,7 +266,7 @@
       <!-- ================= READERS (Трактователи) ================= -->
       <section id="screen-readers" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 class="screen-title" data-i18n="ui.title_interpreters">🔮 Трактователи</h2>
+        <h1 class="screen-title" data-i18n="ui.title_interpreters">✧ Трактователи</h1>
         <p class="screen-sub">Каждый — свой характер и стиль трактовки. Нажми на карточку — прочтёшь описание.</p>
         <div id="readers-list" class="readers-list">
           <div class="empty-note">Загружаю трактователей…</div>
@@ -233,7 +276,7 @@
       <!-- ================= QUESTS (Тропа Гуся) ================= -->
       <section id="screen-quests" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 class="screen-title" data-i18n="ui.title_quests">🌾 Тропа Гуся</h2>
+        <h1 class="screen-title" data-i18n="ui.title_quests">🌾 Тропа Гуся</h1>
         <div class="quests-coins-head">
           <span class="qch-emoji">🌾</span>
           <span id="quests-balance" class="qch-balance">0</span>
@@ -247,14 +290,14 @@
       <!-- ================= ADMIN STATS ================= -->
       <section id="screen-admin" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 class="screen-title" data-i18n="ui.title_stats">📊 Статистика</h2>
+        <h1 class="screen-title" data-i18n="ui.title_stats">◇ Статистика</h1>
         <div id="admin-body" class="admin-body"><div class="empty-note">Загружаю…</div></div>
       </section>
 
       <!-- ================= SETTINGS ================= -->
       <section id="screen-settings" class="screen">
         <button class="back-link" data-nav="home" data-i18n="ui.back">‹ Назад</button>
-        <h2 class="screen-title" data-i18n="ui.title_settings">Настройки</h2>
+        <h1 class="screen-title" data-i18n="ui.title_settings">Настройки</h1>
 
         <div class="set-group">
           <div class="set-label" data-i18n="ui.theme">Тема оформления</div>
@@ -326,13 +369,14 @@
       </section>
     </main>
 
-    <!-- Bottom navigation -->
+    <!-- Bottom navigation: монохромные глифы — цвет задаёт тема,
+         цветные эмодзи ломали мистическую палитру. -->
     <nav class="tabbar">
-      <button class="tab active" data-nav="home"><span>🏠</span><span data-i18n="ui.tab_home">Главная</span></button>
-      <button class="tab" data-nav="manual"><span>🎴</span><span data-i18n="ui.tab_manual">Ручной</span></button>
-      <button class="tab" data-nav="calendar"><span>📅</span><span data-i18n="ui.tab_calendar">Календарь</span></button>
-      <button class="tab" data-nav="history"><span>📜</span><span data-i18n="ui.tab_history">История</span></button>
-      <button class="tab" data-nav="settings"><span>⚙️</span><span data-i18n="ui.tab_settings">Настройки</span></button>
+      <button class="tab active" data-nav="home"><span class="tab-ico">✦</span><span data-i18n="ui.tab_home">Главная</span></button>
+      <button class="tab" data-nav="manual"><span class="tab-ico">◈</span><span data-i18n="ui.tab_manual">Ручной</span></button>
+      <button class="tab" data-nav="calendar"><span class="tab-ico">☾</span><span data-i18n="ui.tab_calendar">Календарь</span></button>
+      <button class="tab" data-nav="history"><span class="tab-ico">❖</span><span data-i18n="ui.tab_history">История</span></button>
+      <button class="tab" data-nav="settings"><span class="tab-ico">⚙︎</span><span data-i18n="ui.tab_settings">Настройки</span></button>
     </nav>
 
     <!-- Question sheet (вопрос перед раскладом) -->
@@ -378,7 +422,7 @@
         <div id="overlay-text" class="overlay-text">Тасую колоду…</div>
       </div>
     </div>
-    <div id="toast" class="toast" hidden></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
   </div>
 
   <script src="js/config.js"></script>

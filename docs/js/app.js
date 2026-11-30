@@ -12,7 +12,23 @@
   "use strict";
 
   var CFG = window.TAROT_CONFIG || {};
-  var API = (CFG.API_BASE || "").replace(/\/+$/, "");
+  //  Адрес API: на локальной машине его можно перебить (?api= или
+  //  localStorage), чтобы не править config.js после каждого рестарта
+  //  туннеля. На боевом хосте override игнорируется: ссылка вида
+  //  ?api=чужой-сервер увезла бы initData постороннему человеку.
+  var API = (function () {
+    var base = CFG.API_BASE || "";
+    var host = (window.location && window.location.hostname) || "";
+    var isLocal = host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "";
+    if (isLocal) {
+      try {
+        var fromQuery = new URLSearchParams(window.location.search).get("api") || "";
+        if (fromQuery) window.localStorage.setItem("tarot_api_base", fromQuery);
+        base = fromQuery || window.localStorage.getItem("tarot_api_base") || base;
+      } catch (e) { /* приватный режим без localStorage — остаёмся на config.js */ }
+    }
+    return base.replace(/\/+$/, "");
+  })();
   var TG = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 
   // Запасные лейблы (каталог /api/spreads перекроет их живыми данными).
@@ -54,10 +70,32 @@
     return e;
   }
 
+  // Для кликабельных элементов, которые не <button>: клавиатура + роль для читалки.
+  // Идемпотентен: повторный вызов заменяет прежний обработчик, как делал onclick.
+  function onActivate(node, fn, role) {
+    if (node._activateClick) {
+      node.removeEventListener("click", node._activateClick);
+      node.removeEventListener("keydown", node._activateKey);
+    }
+    node._activateClick = function (e) { fn.call(node, e); };
+    node._activateKey = function (e) {
+      if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+        e.preventDefault();
+        fn.call(node, e);
+      }
+    };
+    node.addEventListener("click", node._activateClick);
+    node.addEventListener("keydown", node._activateKey);
+    node.setAttribute("role", role || "button");
+    if (!node.hasAttribute("tabindex")) node.setAttribute("tabindex", "0");
+    return node;
+  }
+
   function haptic(kind) {
     try {
       if (!TG || !TG.HapticFeedback) return;
       if (kind === "error" || kind === "success" || kind === "warning") TG.HapticFeedback.notificationOccurred(kind);
+      else if (kind === "selection") TG.HapticFeedback.selectionChanged();
       else TG.HapticFeedback.impactOccurred(kind || "light");
     } catch (e) {}
   }
@@ -68,13 +106,46 @@
     o.hidden = !show;
   }
 
+  // ========================================================
+  //  Жизненный цикл экрана: единый реестр таймеров и fetch-запросов.
+  //
+  //  Одна причина у четырёх разных багов: асинхронщина (поллинг интерпретации,
+  //  обратный отсчёт квеста, любой fetch) не была привязана к экрану и жила
+  //  дальше после ухода человека — мутировала отсоединённый DOM, держала сеть,
+  //  а устаревший ответ перезаписывал свежее состояние.
+  //
+  //  Правило: всё, что тикает или ждёт сеть, регистрируется здесь через
+  //  trackTimer / новый запрос (автоматически в apiFetch). showScreen() при
+  //  смене экрана отменяет накопленное. navSeq — защита от гонки «медленный
+  //  ответ пришёл после того, как человек уже ушёл на другой экран».
+  // ========================================================
+  var navSeq = 0;
+  var screenResources = { timers: [], controllers: [] };
+
+  function trackTimer(id) {
+    screenResources.timers.push(id);
+    return id;
+  }
+  function untrackTimer(id) {
+    var i = screenResources.timers.indexOf(id);
+    if (i >= 0) screenResources.timers.splice(i, 1);
+  }
+  function releaseScreenResources() {
+    screenResources.timers.forEach(function (id) { clearTimeout(id); clearInterval(id); });
+    screenResources.controllers.forEach(function (c) { try { c.abort(); } catch (e) {} });
+    screenResources = { timers: [], controllers: [] };
+  }
+
   var toastTimer = null;
   function toast(msg) {
     var t = $("#toast");
     t.textContent = msg;
     t.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+    // Сначала отменяем прежний таймер и обнуляем ссылку — и только потом
+    // перезаписываем. Иначе при двух быстрых тостах подряд вторая запись
+    // затирала ссылку до отмены первого таймера, и тот скрывал новый тост раньше.
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    toastTimer = setTimeout(function () { t.hidden = true; toastTimer = null; }, 3200);
   }
 
   // ---- API ----
@@ -86,10 +157,17 @@
   function apiFetch(path, opts) {
     opts = opts || {};
     var headers = Object.assign({ "Content-Type": "application/json" }, authHeader(), opts.headers || {});
+    // Каждый запрос привязан к текущему экрану: showScreen() при навигации
+    // обрывает ещё летящие fetch через AbortController (см. releaseScreenResources).
+    // keep: true — запрос переживает смену экрана (ответ при этом всё равно
+    // проверяется на актуальность через navSeq у вызывающего).
+    var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    if (controller && !opts.keep) screenResources.controllers.push(controller);
     return fetch(API + path, {
       method: opts.method || "GET",
       headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      signal: controller ? controller.signal : undefined
     }).then(function (r) {
       return r.text().then(function (txt) {
         var data = null;
@@ -129,6 +207,10 @@
   }
 
   function showScreen(name) {
+    // Новый экран = новая эпоха: отменяем всё, что тикало или ждало сеть на
+    // прежнем, и инвалидируем ещё не пришедшие ответы (они проверяют navSeq).
+    navSeq++;
+    releaseScreenResources();
     $all(".screen").forEach(function (s) { s.classList.remove("active"); });
     var scr = $("#screen-" + name);
     if (scr) scr.classList.add("active");
@@ -139,6 +221,7 @@
   }
 
   function navigate(name) {
+    haptic("light");
     showScreen(name);
     if (name === "decks") loadDecks();
     else if (name === "history") loadHistory();
@@ -159,6 +242,10 @@
     $all(".theme-opt").forEach(function (b) {
       b.classList.toggle("active", b.getAttribute("data-theme-opt") === theme);
     });
+    // Темы отличаются не только цветом, но и набором глифов — обновляем их
+    // в разметке и перерисовываем каталог (группы/подкарточки берут глифы из темы).
+    refreshThemeGlyphs();
+    if (state.catalog && state.catalog.length) renderCatalog();
   }
 
   // ---- Limits / chips ----
@@ -166,13 +253,21 @@
 
   function renderLimits(limits) {
     if (!limits) return;
-    $all(".sc-chip").forEach(function (chip) {
+    // Ищем по data-chip: обычные .sc-chip и чип hero «Карта дня».
+    $all("[data-chip]").forEach(function (chip) {
       var action = chip.getAttribute("data-chip");
       if (!action || !limits[action]) return;
       var rem = limits[action].remaining;
       chip.textContent = limits[action].unlimited ? "∞" : fmtRemaining(rem);
       chip.classList.toggle("empty", !limits[action].unlimited && rem === 0);
     });
+    // Hero «Карта дня»: когда лимит на сегодня исчерпан — приглушаем CTA,
+    // но баннер остаётся (карту можно докупить зёрнами/звёздами из шторки).
+    var dayHero = $("#day-hero");
+    if (dayHero && limits.spread_single) {
+      dayHero.classList.toggle("done",
+        !limits.spread_single.unlimited && limits.spread_single.remaining === 0);
+    }
   }
 
   function labelFor(type) {
@@ -181,7 +276,11 @@
 
   // ---- /api/me ----
   function loadMe() {
-    return apiFetch("/api/me").then(function (me) {
+    // keep: профиль нужен всем экранам — не обрываем его при навигации, но
+    // перед применением всё равно проверяем, что эпоха не сменилась.
+    var seq = navSeq;
+    return apiFetch("/api/me", { keep: true }).then(function (me) {
+      if (seq !== navSeq) return;
       state.me = me;
       state.features = me.features;
       state.backs = me.backs || null;
@@ -189,6 +288,7 @@
       if (state.backUrl) preloadImage(API + state.backUrl);
       applyTheme(me.theme);
       applyLang(me.language);
+      renderDayHero();
       renderRank(me.rank);
       $("#admin-badge").hidden = !me.is_admin;
       updateStars(me.limits);
@@ -219,9 +319,11 @@
   }
 
   function loadReaders() {
+    var seq = navSeq;
     var wrap = $("#readers-list");
     if (wrap) { wrap.innerHTML = ""; wrap.appendChild(el("div", "empty-note", "Загружаю трактователей…")); }
     return apiFetch("/api/interpreters").then(function (res) {
+      if (seq !== navSeq) return;
       renderReaders(res);
     }).catch(function (err) {
       if (wrap) { wrap.innerHTML = ""; wrap.appendChild(el("div", "empty-note", "Не удалось загрузить трактователей.")); }
@@ -254,7 +356,11 @@
       else if (r.owned) badge = "Куплен";
       else if (r.in_premium_slot) badge = "Premium";
       if (badge) head.appendChild(el("span", "reader-badge", badge));
-      head.addEventListener("click", function () { card.classList.toggle("open"); });
+      head.setAttribute("aria-expanded", card.classList.contains("open") ? "true" : "false");
+      onActivate(head, function () {
+        var open = card.classList.toggle("open");
+        head.setAttribute("aria-expanded", open ? "true" : "false");
+      });
       card.appendChild(head);
 
       if (r.desc) card.appendChild(el("div", "reader-desc", r.desc));
@@ -386,12 +492,37 @@
   function loadDeckPill() {
     if (!state.me) return;
     apiFetch("/api/decks").then(function (res) {
-      var sel = res.decks.filter(function (d) { return d.selected; })[0] || res.decks[0];
-      if (sel) {
-        $("#deck-pill-emoji").textContent = sel.emoji || "🎴";
-        $("#deck-pill-name").textContent = sel.name;
+      var decks = res.decks || [];
+      var sel = decks.filter(function (d) { return d.selected; })[0] || decks[0];
+      var nameEl = $("#deck-pill-name");
+      if (sel && nameEl) nameEl.textContent = sel.name;
+      // Счётчик коллекции вместо «инвентаря»: мотивирует докупать колоды.
+      var sub = $("#deck-pill-sub");
+      if (sub) {
+        var total = decks.length;
+        sub.textContent = "В коллекции " + total + " " + deckPlural(total);
+      }
+      // Мини-превью рубашки выбранной колоды (та же картинка, что на hero).
+      var thumb = $("#deck-pill-back");
+      var glyph = $(".dv-thumb-glyph");
+      if (thumb && glyph) {
+        if (state.backUrl) {
+          thumb.onload = function () { thumb.hidden = false; glyph.style.display = "none"; };
+          thumb.onerror = function () { thumb.hidden = true; glyph.style.display = ""; };
+          thumb.src = API + state.backUrl;
+          if (thumb.complete && thumb.naturalWidth) { thumb.hidden = false; glyph.style.display = "none"; }
+        } else {
+          thumb.hidden = true;
+          glyph.style.display = "";
+        }
       }
     }).catch(function () {});
+  }
+  function deckPlural(n) {
+    var n10 = n % 10, n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return "колода";
+    if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return "колоды";
+    return "колод";
   }
 
   // ---- Spread catalog (все расклады из /api/spreads) ----
@@ -399,7 +530,11 @@
     return apiFetch("/api/spreads").then(function (res) {
       state.catalog = res.spreads || [];
       state.catalogLabels = {};
-      state.catalog.forEach(function (s) { state.catalogLabels[s.key] = s.label; });
+      state.catalog.forEach(function (s) {
+        // В шторке/на столе тоже тема («Линия времени»), а не «Три карты».
+        var meta = spreadTitle(s);
+        state.catalogLabels[s.key] = meta ? meta.name : s.label;
+      });
       renderCatalog();
       renderLimits(limits || (state.me && state.me.limits));
     }).catch(function (err) {
@@ -413,14 +548,180 @@
   // (daily) всегда раскрыта — это главное ежедневное действие.
   var DEFAULT_OPEN_GROUP = "daily";
 
+  // Темы отличаются не только цветом, но и иконками: нуар — антикварные
+  // плотные глифы, фиолет — лёгкие «звёздные». Один источник для групп,
+  // подкарточек и hero, чтобы набор всегда менялся согласованно.
+  var THEME_GLYPHS = {
+    noir: {
+      heroDaily: "\u263E",   // ☾
+      groups: {
+        daily: "\u263E",     // ☾ — полумесяц
+        triple: "\u2736",    // ✶ — шестилучевая звезда
+        cross: "\u271A",     // ✚ — плотный крест
+        celtic: "\u2748"     // ❈ — розетка
+      },
+      spreads: {
+        single: "\u263E",     // ☾ — полумесяц (карта дня)
+        one: "\u25C8",        // ◈ — ромб с точкой
+        three: "\u2736",      // ✶ — звезда
+        three_sit: "\u25C7",  // ◇ — ромб
+        three_mind: "\u2756", // ❖ — ромб с точками
+        three_cause: "\u29D7", // ⧗ — песочные часы (время)
+        cross4: "\u271A",     // ✚ — крест
+        cross5: "\u271B",     // ✛ — крест с каплями
+        celtic: "\u2748"      // ❈ — розетка
+      }
+    },
+    violet: {
+      heroDaily: "\u263D",   // ☽
+      groups: {
+        daily: "\u263D",     // ☽ — тонкий полумесяц
+        triple: "\u2727",    // ✧ — восьмилучевая искра
+        cross: "\u22B9",     // ⊹ — звёздочка-крест
+        celtic: "\u2726"     // ✦ — четырёхлучевая звезда
+      },
+      spreads: {
+        single: "\u263D",     // ☽ — полумесяц
+        one: "\u25C8",        // ◈ — ромб с точкой
+        three: "\u2727",      // ✧ — искра
+        three_sit: "\u25C7",  // ◇ — ромб
+        three_mind: "\u2756", // ❖ — ромб с точками
+        three_cause: "\u29D7", // ⧗ — песочные часы
+        cross4: "\u22B9",     // ⊹ — звёздочка
+        cross5: "\u2042",     // ⁂ — астеризм
+        celtic: "\u2726"      // ✦ — звезда
+      }
+    }
+  };
+
+  function currentTheme() {
+    return (document.documentElement.getAttribute("data-theme") === "violet") ? "violet" : "noir";
+  }
+  function groupGlyph(g) {
+    var set = THEME_GLYPHS[currentTheme()];
+    return (set.groups && set.groups[g]) || "\u2726";
+  }
+  function spreadGlyph(key, fallbackEmoji) {
+    var set = THEME_GLYPHS[currentTheme()];
+    return (set.spreads && set.spreads[key]) || fallbackEmoji || "\u2726";
+  }
+  // Перекраска «иконок» при смене темы: все элементы с data-glyph в разметке.
+  function refreshThemeGlyphs() {
+    var set = THEME_GLYPHS[currentTheme()];
+    $all("[data-glyph]").forEach(function (n) {
+      n.textContent = set[n.getAttribute("data-glyph")] || n.textContent;
+    });
+  }
+
+  // ---- Атмосферные line-иконки раскладов (SVG) ----
+  // Единый стиль: viewBox 24, stroke = currentColor (цвет даёт тема),
+  // обводка 1.5, без заливки. Геометрические глифы заменяем метафорами:
+  // карта, часы, компас, зеркало, спираль, узел.
+  var SVG_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  var ICON_CARD = SVG_OPEN
+    + '<path d="M8 3.5h5.5L18 8v10.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/>'
+    + '<path d="M13.5 3.5V8H18"/></svg>';
+  var ICON_HOURGLASS = SVG_OPEN
+    + '<path d="M6.5 3.5h11M6.5 20.5h11"/>'
+    + '<path d="M8 3.5v2.4c0 2.5 4 3.4 4 6.1s-4 3.6-4 6.1v2.4M16 3.5v2.4c0 2.5-4 3.4-4 6.1s4 3.6 4 6.1v2.4"/></svg>';
+  var ICON_COMPASS = SVG_OPEN
+    + '<circle cx="12" cy="12" r="8.5"/>'
+    + '<path d="M12 3.5v2.2M20.5 12h-2.2M12 20.5v-2.2M3.5 12h2.2"/>'
+    + '<path d="M12 7.6l1.7 4.4-1.7 4.4-1.7-4.4z"/></svg>';
+  var ICON_MIRROR = SVG_OPEN
+    + '<ellipse cx="12" cy="8.8" rx="5.6" ry="5.3"/>'
+    + '<path d="M12 14.1v3.4"/>'
+    + '<path d="M8.2 20.5c1.1-2 2.4-3 3.8-3s2.7 1 3.8 3"/>'
+    + '<path d="M9.2 6.4c.5-1 1.3-1.8 2.3-2.2"/></svg>';
+  var ICON_SPIRAL = SVG_OPEN
+    + '<path d="M12 12c.9-.8 2.3-.4 2.6.7.4 1.4-.8 2.7-2.2 2.8-2.1.2-3.8-1.5-3.9-3.6-.1-2.8 2.2-5 5-5 3.5 0 6.3 2.9 6.2 6.4-.1 4.1-3.5 7.3-7.6 7.2"/></svg>';
+  var ICON_CROSSLET = SVG_OPEN
+    + '<path d="M12 4.5v15M4.5 12h15M9.75 4.5h4.5M9.75 19.5h4.5M4.5 9.75v4.5M19.5 9.75v4.5"/></svg>';
+  var ICON_CROSS5 = SVG_OPEN
+    + '<path d="M12 4.5v15M4.5 12h15M9.75 4.5h4.5M9.75 19.5h4.5M4.5 9.75v4.5M19.5 9.75v4.5"/>'
+    + '<circle cx="12" cy="12" r="1.4"/></svg>';
+  var ICON_TRIQUETRA = SVG_OPEN
+    + '<path d="M12 4.6A6.3 6.3 0 0 1 17.6 15.2A6.3 6.3 0 0 1 6.4 15.2A6.3 6.3 0 0 1 12 4.6z"/>'
+    + '<circle cx="12" cy="12.4" r="1.5"/></svg>';
+  var ICON_FAN = SVG_OPEN
+    + '<rect x="4.2" y="6.5" width="6.2" height="10.5" rx="1.2" transform="rotate(-12 7.3 11.75)"/>'
+    + '<rect x="8.9" y="5.5" width="6.2" height="10.5" rx="1.2"/>'
+    + '<rect x="13.6" y="6.5" width="6.2" height="10.5" rx="1.2" transform="rotate(12 16.7 11.75)"/></svg>';
+
+  // Иконка по ключу расклада / группы. Нет своей — работает текстовый глиф темы.
+  var SPREAD_ICONS = {
+    one: ICON_CARD,
+    three: ICON_HOURGLASS,
+    three_sit: ICON_COMPASS,
+    three_mind: ICON_MIRROR,
+    three_cause: ICON_SPIRAL,
+    cross4: ICON_CROSSLET,
+    cross5: ICON_CROSS5,
+    celtic: ICON_TRIQUETRA
+  };
+  var GROUP_ICONS = {
+    triple: ICON_FAN,
+    cross: ICON_CROSSLET
+  };
+  function iconSvg(key) {
+    return SPREAD_ICONS[key] || GROUP_ICONS[key] || null;
+  }
+  // Кладёт в кружок-иконку SVG; если своего нет — текстовый глиф темы.
+  function fillIcon(node, key, fallbackGlyph) {
+    var svg = iconSvg(key);
+    if (svg) {
+      node.innerHTML = svg;
+      node.classList.add("ico-svg");
+    } else {
+      node.textContent = fallbackGlyph;
+    }
+    return node;
+  }
+
+  // ---- Именование раскладов ----
+  // Заголовок карточки = тема расклада, подпись = короткая суть (не список
+  // позиций). Подписи выровнены по длине, чтобы карточки в группе были
+  // одной высоты без min-height. sub-функция получает расклад (для числа карт).
+  // Кресты — суть из именованных позиций cards.py, без тавтологии «· N карт».
+  var SPREAD_TITLES = {
+    one: {
+      name: "Одна карта",
+      sub: function (s) { return "Один прямой вопрос · " + s.n + cardWord(s.n); }
+    },
+    three:       { name: "Линия времени",     sub: "Прошлое, настоящее и грядущее" },
+    three_sit:   { name: "Ситуация и совет",  sub: "Что происходит и как поступить" },
+    three_mind:  { name: "Разум и чувства",   sub: "Мысли, чувства и поступки" },
+    three_cause: { name: "Причина и следствие", sub: "Откуда это и к чему ведёт" },
+    // Кресты: суть из именованных позиций (cards.py), без тавтологии «· 4 карты».
+    // cross4: Что помогает / Что мешает / Причина ситуации / К чему всё идёт.
+    // cross5: Ситуация / Прошлое / Будущее / Что помогает / Что мешает.
+    cross4:      { name: "Крест · 4", sub: "Что помогает, что мешает, итог" },
+    cross5:      { name: "Крест · 5", sub: "Ситуация во времени и факторы" },
+    celtic: {
+      name: "Кельтский крест",
+      sub: function (s) { return "Глубокий разбор пути · " + s.n + cardWord(s.n); }
+    }
+  };
+  function spreadTitle(s) {
+    return (s && SPREAD_TITLES[s.key]) || null;
+  }
+  function spreadSub(s) {
+    var m = spreadTitle(s);
+    if (!m) return null;
+    return typeof m.sub === "function" ? m.sub(s) : m.sub;
+  }
+
   // Строит сворачиваемую группу: шапка-кнопка + список карточек.
   function buildSpreadGroup(g, items, cardFactory) {
     var collapsed = g !== DEFAULT_OPEN_GROUP;
     var group = el("div", "spread-group" + (collapsed ? " collapsed" : ""));
+    group.setAttribute("data-group", g);
 
     var head = el("button", "group-head");
     head.setAttribute("type", "button");
     var main = el("div", "group-head-main");
+    // Иконка в кружке слева от заголовка (SVG-метафора или глиф темы)
+    main.appendChild(fillIcon(el("div", "group-glyph"), g, groupGlyph(g)));
     main.appendChild(el("span", "group-title", GROUP_TITLES[g] || g));
     main.appendChild(el("span", "group-count", String(items.length)));
     head.appendChild(main);
@@ -444,23 +745,40 @@
     wrap.innerHTML = "";
     var byGroup = {};
     state.catalog.forEach(function (s) {
+      // «Карта дня» живёт в hero-баннере наверху — из списка её убираем,
+      // чтобы главный ритуал не тонул в плоском перечне.
+      if (s.key === "single") return;
       (byGroup[s.group] = byGroup[s.group] || []).push(s);
     });
     GROUP_ORDER.forEach(function (g) {
       var items = byGroup[g];
       if (!items || !items.length) return;
+      // Один расклад в группе — прямой пункт без «спойлера»: разворачивать
+      // аккордеон ради единственной кнопки — лишний тап (Одна карта,
+      // одиночный Кельтский крест). Аккордеон оставлен тройкам и крестам.
+      if (items.length === 1) {
+        var flat = spreadCard(items[0]);
+        flat.classList.add("spread-flat");
+        wrap.appendChild(flat);
+        return;
+      }
       wrap.appendChild(buildSpreadGroup(g, items, spreadCard));
     });
+    // Hero показываем только если «Карта дня» вообще есть в каталоге.
+    var hero = $("#day-hero");
+    if (hero) hero.hidden = !state.catalog.some(function (s) { return s.key === "single"; });
   }
 
   function spreadCard(s) {
     var btn = el("button", "spread-card");
     btn.setAttribute("data-spread", s.key);
-    var ico = el("div", "spread-ico", s.emoji || "🃏");
+    // SVG-метафора в кружке; нет своей — текстовый глиф темы
+    var ico = fillIcon(el("div", "spread-ico"), s.key, spreadGlyph(s.key, s.emoji));
     btn.appendChild(ico);
     var body = el("div", "spread-body");
-    body.appendChild(el("div", "spread-name", shortName(s)));
-    body.appendChild(el("div", "spread-desc", s.label + " · " + s.n + cardWord(s.n)));
+    var meta = spreadTitle(s);
+    body.appendChild(el("div", "spread-name", meta ? meta.name : shortName(s)));
+    body.appendChild(el("div", "spread-desc", meta ? spreadSub(s) : (s.label + " · " + s.n + cardWord(s.n))));
     btn.appendChild(body);
     var chip = el("div", "sc-chip", "…");
     chip.setAttribute("data-chip", s.action);
@@ -470,6 +788,8 @@
   }
 
   function shortName(s) {
+    var meta = spreadTitle(s);
+    if (meta) return meta.name;
     if (s.key === "single") return "Карта дня";
     if (s.key === "one") return "Одна карта";
     if (s.group === "triple") return "Три карты";
@@ -483,6 +803,32 @@
     if (n10 === 1 && n100 !== 11) return " карта";
     if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return " карты";
     return " карт";
+  }
+
+  // ---- Hero «Карта дня» ----
+  // Рубашка в hero — ВИТРИНА: раз в день строго чередуется между двумя
+  // рубашками Gothic Rose («Чёрная роза» / «Лунный ключ»). Осознанно БЕЗ
+  // проверки открытости ключа: hero ничего не разблокирует и на стол
+  // не влияет — стол берёт рубашку из ручного выбора (state.backUrl).
+  // День — локальная полночь, тот же ритм «нового дня», что у карты дня;
+  // чётный день — роза, нечётный — ключ, без второго таймера.
+  function heroBackUrl() {
+    var now = new Date();
+    var localDay = Math.round(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 86400000
+    );
+    return "/api/card-back/gothic_rose" + ((localDay % 2 !== 0) ? "?variant=key" : "");
+  }
+  function renderDayHero() {
+    var img = $("#day-hero-back");
+    var glyph = $(".day-hero-card-glyph");
+    if (!img || !glyph) return;
+    var url = heroBackUrl();
+    preloadImage(API + url); // чтобы орнамент-заглушка не мелькал при первом рендере
+    img.onload = function () { img.hidden = false; glyph.style.display = "none"; };
+    img.onerror = function () { img.hidden = true; glyph.style.display = ""; };
+    img.src = API + url;
+    if (img.complete && img.naturalWidth) { img.hidden = false; glyph.style.display = "none"; }
   }
 
   // ---- Звание (rank) на главной ----
@@ -541,7 +887,9 @@
     apiFetch("/api/spread/draw", { method: "POST", body: { type: type, question: question || null } })
       .then(function (res) {
         state.current = {
-          id: res.id, type: res.type, label: res.label || labelFor(res.type),
+          id: res.id, type: res.type,
+          // На столе тоже тема («Линия времени»), а не «Три карты».
+          label: (SPREAD_TITLES[res.type] && SPREAD_TITLES[res.type].name) || res.label || labelFor(res.type),
           question: res.question, cards: res.cards || [],
           revealed: {}, done: false, interpreting: false, interpretation: ""
         };
@@ -665,11 +1013,16 @@
       fimg.alt = card.name || "";
       fimg.onload = function () { fimg.classList.add("loaded"); };
       fimg.onerror = function () { front.classList.add("noimg"); front.textContent = card.emoji || "🃏"; fimg.remove(); };
-      fimg.src = API + card.image;
+      // ol=0 — без нижней тарелки «прямая/перевёрнутая», которую дорисовывает
+      // сервер: на столе ориентацию показывает верхний .orient-flag (QA-3).
+      fimg.src = API + card.image + (card.image.indexOf("?") >= 0 ? "&ol=0" : "?ol=0");
       if (fimg.complete && fimg.naturalWidth) fimg.classList.add("loaded");
       front.appendChild(fimg);
     } else { front.classList.add("noimg"); front.textContent = card.emoji || "🃏"; }
-    if (card.reversed) front.appendChild(el("span", "rev-badge", "⇅ перевёрнутая"));
+    // Ориентация — лёгкая подпись ВВЕРХУ карты: внизу у самой PNG-рубашки
+    // своя тарелка «ПЕРЕВЁРНУТАЯ/ПРЯМАЯ», жёлтая пилюля снизу дублировала её
+    // и выбивалась из стиля (QA-3, скриншот владельца).
+    front.appendChild(el("span", "orient-flag", card.reversed ? "⇅ перевёрнутая" : "↑ прямая"));
 
     inner.appendChild(back);
     inner.appendChild(front);
@@ -682,7 +1035,7 @@
     var nameEl = el("div", "slot-name", revealed ? (card.name || "") : "");
     slot.appendChild(nameEl);
 
-    tc.addEventListener("click", function () {
+    onActivate(tc, function () {
       var cur2 = state.current;
       if (!cur2) return;
       if (!cur2.revealed[idx] && !cur2.done) {
@@ -752,24 +1105,34 @@
   }
 
   function interpAsk(cur) {
+    var seq = navSeq;  // эпоха экрана: если человек ушёл, ответ уже не актуален
     apiFetch("/api/spread/interpret", { method: "POST", body: { spread_id: cur.id } })
       .then(function (res) {
+        if (seq !== navSeq || state.current !== cur) return;  // экран/расклад сменился
         if (res && res.status === "pending") {
           interpPoll(cur, 0, res.poll_after_ms || INTERP_POLL_MS);
           return;
         }
         interpOk(cur, (res && res.interpretation) || "");
       })
-      .catch(function (err) { interpErr(cur, null, err); });
+      .catch(function (err) {
+        if (err && err.name === "AbortError") return;  // ушли с экрана — это норма
+        if (seq !== navSeq || state.current !== cur) return;
+        interpErr(cur, null, err);
+      });
   }
 
   function interpPoll(cur, tries, delay) {
     if (!cur.interpreting) return;
     if (tries > INTERP_POLL_TRIES) { interpErr(cur, "Разбор ещё считается — загляни в историю через пару минут."); return; }
-    setTimeout(function () {
+    var seq = navSeq;
+    // Таймер в реестре экрана: showScreen() при уходе очистит его, поллинг умрёт.
+    trackTimer(setTimeout(function () {
       if (!cur.interpreting) return;
+      if (seq !== navSeq || state.current !== cur) return;
       apiFetch("/api/spread/interpret/status", { method: "POST", body: { spread_id: cur.id } })
         .then(function (res) {
+          if (seq !== navSeq || state.current !== cur) return;
           if (res.status === "done") { interpOk(cur, res.interpretation || ""); return; }
           if (res.status === "pending") {
             interpPoll(cur, tries + 1, res.poll_after_ms || INTERP_POLL_MS);
@@ -778,11 +1141,13 @@
           interpErr(cur, res.message || null);
         })
         .catch(function (err) {
+          if (err && err.name === "AbortError") return;
+          if (seq !== navSeq || state.current !== cur) return;
           // Сеть моргнула — пробуем дальше.
           if (tries > INTERP_POLL_TRIES - 4) { interpErr(cur, null, err); return; }
           interpPoll(cur, tries + 3, INTERP_POLL_MS);
         });
-    }, delay || INTERP_POLL_MS);
+    }, delay || INTERP_POLL_MS));
   }
 
   // Статусы ожидания: третья формулировка честно говорит, что дольше обычного.
@@ -962,7 +1327,7 @@
     if (!msg || !state.chat) return;
     var cid = state.chat.card ? state.chat.card.id : "spread";
     input.value = "";
-    addBubble("user", msg);
+    var userBubble = addBubble("user", msg);
     var typing = addBubble("card", "");
     typing.classList.add("typing");
     typing.innerHTML = '<span class="tdot"></span><span class="tdot"></span><span class="tdot"></span>';
@@ -978,7 +1343,18 @@
     }).catch(function (err) {
       typing.remove();
       $("#chat-send").disabled = false;
-      if (err.status === 429) { toast("Достигнут лимит диалога по этому раскладу."); updateTurns(9999, 9999); }
+      if (err.status === 429) {
+        // Лимит исчерпан: сообщение до модели не дошло — убираем «висящий»
+        // пузырь юзера, объясняем прямо в ленте и показываем финальное
+        // состояние счётчика без магических чисел (QA: 9999/9999).
+        userBubble.remove();
+        addBubble("system", "Лимит диалога для этого расклада исчерпан. Возвращайся завтра — или открой другой расклад.");
+        var turnsEl = $("#chat-turns");
+        if (turnsEl) turnsEl.textContent = "Лимит исчерпан";
+        $("#chat-input").disabled = true;
+        $("#chat-send").disabled = true;
+        toast("Достигнут лимит диалога по этому раскладу.");
+      }
       else if (err.status === 402) {
         var d = err.detail || {};
         toast("Диалог по раскладу за ⭐ " + (d.price_stars || "") + ".");
@@ -990,9 +1366,11 @@
 
   // ---- Decks ----
   function loadDecks() {
+    var seq = navSeq;
     var list = $("#deck-list");
     list.innerHTML = "<div class='empty-note'>Загрузка…</div>";
     apiFetch("/api/decks").then(function (res) {
+      if (seq !== navSeq) return;
       list.innerHTML = "";
       res.decks.forEach(function (d) {
         var soon = !!d.coming_soon;
@@ -1010,7 +1388,7 @@
         if (soon) {
           // Колода анонсирована, но ещё не вышла — выбрать нельзя.
           action.appendChild(el("span", "deck-badge soon-badge", "Скоро"));
-          item.addEventListener("click", function () {
+          onActivate(item, function () {
             haptic("warning");
             toast("Карты говорят скоро…");
           });
@@ -1059,9 +1437,9 @@
       else status = el("div", "back-status", "\u0415\u0449\u0451 " + b.days_left + " " + dayWord(b.days_left) + " \u043a\u0430\u043b\u0435\u043d\u0434\u0430\u0440\u0438\u043a\u0430");
       item.appendChild(status);
       if (b.unlocked && b.id !== backs.selected) {
-        item.onclick = (function (bid) { return function () { selectBack(bid); }; })(b.id);
+        onActivate(item, (function (bid) { return function () { selectBack(bid); }; })(b.id));
       } else if (!b.unlocked) {
-        item.onclick = function () { haptic("warning"); toast("\u0420\u0443\u0431\u0430\u0448\u043a\u0430 \u043e\u0442\u043a\u0440\u043e\u0435\u0442\u0441\u044f \u043d\u0430 20-\u0439 \u0434\u0435\u043d\u044c \u043a\u0430\u043b\u0435\u043d\u0434\u0430\u0440\u0438\u043a\u0430."); };
+        onActivate(item, function () { haptic("warning"); toast("\u0420\u0443\u0431\u0430\u0448\u043a\u0430 \u043e\u0442\u043a\u0440\u043e\u0435\u0442\u0441\u044f \u043d\u0430 20-\u0439 \u0434\u0435\u043d\u044c \u043a\u0430\u043b\u0435\u043d\u0434\u0430\u0440\u0438\u043a\u0430."); });
       }
       list.appendChild(item);
     });
@@ -1100,9 +1478,11 @@
 
   // ---- History ----
   function loadHistory() {
+    var seq = navSeq;
     var list = $("#hist-list");
     list.innerHTML = "<div class='empty-note'>Загрузка…</div>";
     apiFetch("/api/history").then(function (res) {
+      if (seq !== navSeq) return;  // человек уже на другом экране
       list.innerHTML = "";
       if (!res.history.length) { list.innerHTML = "<div class='empty-note'>Пока нет раскладов.<br>Сделай первый на главной.</div>"; return; }
       res.history.forEach(function (h) {
@@ -1114,7 +1494,7 @@
         item.appendChild(top);
         var names = (h.cards || []).map(function (c) { return (c.emoji || "") + c.name + (c.reversed ? " ⇅" : ""); }).join(" · ");
         item.appendChild(el("div", "hist-cards", names));
-        item.onclick = function () { openHistItem(h.id); };
+        onActivate(item, function () { openHistItem(h.id); });
         list.appendChild(item);
       });
     }).catch(handleError);
@@ -1137,10 +1517,12 @@
 
   // ---- Collection (коллекция карт) ----
   function loadCollection() {
+    var seq = navSeq;
     var grid = $("#coll-grid");
     if (!grid) return;
     grid.innerHTML = "<div class='empty-note'>Загрузка…</div>";
     apiFetch("/api/collection").then(function (res) {
+      if (seq !== navSeq) return;
       grid.innerHTML = "";
       var cnt = $("#coll-count");
       if (cnt) cnt.textContent = (res.collected || 0) + " / " + (res.total || 0);
@@ -1172,7 +1554,7 @@
         cell.appendChild(el("div", "coll-name", c.seen ? (c.name || "") : "—"));
         if (c.seen && c.count > 1) cell.appendChild(el("div", "coll-badge", "×" + c.count));
         if (c.seen) {
-          cell.addEventListener("click", function () { openCardView(c); });
+          onActivate(cell, function () { openCardView(c); });
         }
         grid.appendChild(cell);
       });
@@ -1203,19 +1585,30 @@
     apiFetch("/api/week").then(function (w) {
       var banner = $("#week-banner");
       banner.hidden = false;
+      syncPairLayout(banner);
       var goal = w.goal_days || 7;
       $("#week-desc").textContent = w.claimed
         ? "Итог недели готов"
         : "Дней с картой: " + w.distinct_days + "/" + goal + (w.can_claim ? " · итог готов ✨" : "");
       var pct = Math.min(100, Math.round((w.distinct_days / goal) * 100));
       $("#week-bar").style.width = (w.claimed ? 100 : pct) + "%";
-    }).catch(function () {});
+    }).catch(function () {
+      syncPairLayout($("#week-banner"));
+    });
+  }
+  // Пара «Моя неделя + Колода»: если недели нет (скрыта) — колода
+  // растягивается на всю ширину, чтобы не висела половинкой.
+  function syncPairLayout(banner) {
+    var pair = $(".home-pair");
+    if (pair && banner) pair.classList.toggle("pair-single", !!banner.hidden);
   }
 
   function loadWeek() {
+    var seq = navSeq;
     var body = $("#week-body");
     body.innerHTML = "<div class='empty-note'>Загрузка…</div>";
     apiFetch("/api/week").then(function (w) {
+      if (seq !== navSeq) return;
       body.innerHTML = "";
       var info = el("div", "week-summary");
       if (w.claimed) {
@@ -1377,15 +1770,19 @@
       uk: "\u2039 \u0414\u043e \u0440\u043e\u0437\u043a\u043b\u0430\u0434\u0443"
     },
     "ui.title_spread":       { ru: "\u0420\u0430\u0441\u043a\u043b\u0430\u0434", en: "Spread", uk: "\u0420\u043e\u0437\u043a\u043b\u0430\u0434" },
-    "ui.title_manual":       { ru: "\uD83C\uDFB4 \u0420\u0443\u0447\u043d\u043e\u0439 \u0432\u0432\u043e\u0434", en: "\uD83C\uDFB4 Manual entry", uk: "\uD83C\uDFB4 \u0420\u0443\u0447\u043d\u0435 \u0432\u0432\u0435\u0434\u0435\u043d\u043d\u044f" },
-    "ui.title_calendar":     { ru: "\uD83D\uDCC5 \u041a\u0430\u043b\u0435\u043d\u0434\u0430\u0440\u044c \u0434\u043d\u044f", en: "\uD83D\uDCC5 Day calendar", uk: "\uD83D\uDCC5 \u041a\u0430\u043b\u0435\u043d\u0434\u0430\u0440 \u0434\u043d\u044f" },
-    "ui.title_decks":        { ru: "\u041a\u043e\u043b\u043e\u0434\u044b", en: "Decks", uk: "\u041a\u043e\u043b\u043e\u0434\u0438" },
-    "ui.title_history":      { ru: "\u0418\u0441\u0442\u043e\u0440\u0438\u044f", en: "History", uk: "\u0406\u0441\u0442\u043e\u0440\u0456\u044f" },
-    "ui.title_week":         { ru: "\uD83C\uDF19 \u041c\u043e\u044f \u043d\u0435\u0434\u0435\u043b\u044f", en: "\uD83C\uDF19 My week", uk: "\uD83C\uDF19 \u041c\u0456\u0439 \u0442\u0438\u0436\u0434\u0435\u043d\u044c" },
-    "ui.title_collection":   { ru: "\uD83C\uDCCF \u041a\u043e\u043b\u043b\u0435\u043a\u0446\u0438\u044f", en: "\uD83C\uDCCF Collection", uk: "\uD83C\uDCCF \u041a\u043e\u043b\u0435\u043a\u0446\u0456\u044f" },
-    "ui.title_interpreters": { ru: "\uD83D\uDD2E \u0422\u0440\u0430\u043a\u0442\u043e\u0432\u0430\u0442\u0435\u043b\u0438", en: "\uD83D\uDD2E Interpreters", uk: "\uD83D\uDD2E \u0422\u043b\u0443\u043c\u0430\u0447\u0456" },
-    "ui.title_quests":       { ru: "\uD83C\uDF3E \u0422\u0440\u043e\u043f\u0430 \u0413\u0443\u0441\u044f", en: "\uD83C\uDF3E Goose Trail", uk: "\uD83C\uDF3E \u0421\u0442\u0435\u0436\u043a\u0430 \u0413\u0443\u0441\u044f" },
-    "ui.title_stats":        { ru: "\uD83D\uDCCA \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0430", en: "\uD83D\uDCCA Stats", uk: "\uD83D\uDCCA \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0430" },
+    "ui.title_manual":       { ru: "◈ Ручной ввод", en: "◈ Manual entry", uk: "◈ Ручне введення" },
+    "ui.title_calendar":     { ru: "☾ Календарь дня", en: "☾ Day calendar", uk: "☾ Календар дня" },
+    "ui.title_decks":        { ru: "Колоды", en: "Decks", uk: "Колоди" },
+    "ui.title_history":      { ru: "История", en: "History", uk: "Історія" },
+    "ui.title_week":         { ru: "✩ Моя неделя", en: "✩ My week", uk: "✩ Мій тиждень" },
+    "ui.title_collection":   { ru: "❖ Коллекция", en: "❖ Collection", uk: "❖ Колекція" },
+    "ui.title_interpreters": { ru: "✧ Трактователи", en: "✧ Interpreters", uk: "✧ Тлумачі" },
+    "ui.title_quests":       { ru: "🌾 Тропа Гуся", en: "🌾 Goose Trail", uk: "🌾 Стежка Гусеня" },
+    "ui.title_stats":        { ru: "◇ Статистика", en: "◇ Stats", uk: "◇ Статистика" },
+    "ui.day_hero_eyebrow":   { ru: "Сегодня", en: "Today", uk: "Сьогодні" },
+    "ui.day_hero_title":     { ru: "Карта дня", en: "Card of the day", uk: "Карта дня" },
+    "ui.day_hero_sub":       { ru: "Одна карта — совет на весь день", en: "One card — advice for the whole day", uk: "Одна карта — порада на весь день" },
+    "ui.day_hero_cta":       { ru: "Разложить", en: "Draw", uk: "Розкласти" },
     "ui.title_settings":     { ru: "\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438", en: "Settings", uk: "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f" },
     "ui.interp_head":        { ru: "\u0422\u0440\u0430\u043a\u0442\u043e\u0432\u043a\u0430", en: "Reading", uk: "\u0422\u043b\u0443\u043c\u0430\u0447\u0435\u043d\u043d\u044f" },
     "ui.ritual_status": {
@@ -1602,10 +1999,11 @@
 
   function manualSpreadCard(s) {
     var btn = el("button", "spread-card");
-    btn.appendChild(el("div", "spread-ico", s.emoji || "🃏"));
+    // SVG-метафора или глиф темы — как на главной
+    btn.appendChild(fillIcon(el("div", "spread-ico"), s.key, spreadGlyph(s.key, s.emoji)));
     var body = el("div", "spread-body");
     body.appendChild(el("div", "spread-name", shortName(s)));
-    body.appendChild(el("div", "spread-desc", s.label + " · " + s.n + cardWord(s.n)));
+    body.appendChild(el("div", "spread-desc", spreadSub(s) || (s.label + " · " + s.n + cardWord(s.n))));
     btn.appendChild(body);
     btn.addEventListener("click", function () { selectManualSpread(s.key); });
     return btn;
@@ -1787,9 +2185,11 @@
   var calState = null;   // последний ответ /api/calendar — нужен листу награды
 
   function loadCalendar() {
+    var seq = navSeq;
     var grid = $("#cal-grid");
     grid.innerHTML = "<div class='empty-note'>Загрузка…</div>";
     apiFetch("/api/calendar?days=35").then(function (res) {
+      if (seq !== navSeq) return;
       calState = res;
       grid.innerHTML = "";
       renderUpcoming(res);
@@ -1813,7 +2213,7 @@
           cell.title = (info.card.name || "") + (info.card.reversed ? " (перевёрнутая)" : "");
           if (info.spread_id) {
             cell.classList.add("clickable");
-            cell.onclick = (function (sid) { return function () { haptic("light"); openHistItem(sid); }; })(info.spread_id);
+            onActivate(cell, (function (sid) { return function () { haptic("light"); openHistItem(sid); }; })(info.spread_id));
           }
         }
         var rw = (info && info.rewards) ? info.rewards : [];
@@ -1823,7 +2223,7 @@
           cell.appendChild(badge);
           cell.classList.add("clickable");
           // Награда важнее перехода в расклад: лист сам даёт ссылку на расклад.
-          cell.onclick = (function (k) { return function () { haptic("light"); openRewardSheet(k); }; })(key);
+          onActivate(cell, (function (k) { return function () { haptic("light"); openRewardSheet(k); }; })(key));
         }
         grid.appendChild(cell);
       });
@@ -1952,9 +2352,11 @@
 
   // ---- Тропа Гуся (quests) ----
   function loadQuests() {
+    var seq = navSeq;
     var list = $("#quests-list");
     if (list) list.innerHTML = "<div class='empty-note'>Загружаю задания…</div>";
     apiFetch("/api/quests").then(function (res) {
+      if (seq !== navSeq) return;
       renderQuests(res);
     }).catch(function (err) {
       if (list) list.innerHTML = "<div class='empty-note'>Не удалось загрузить задания.</div>";
@@ -2068,16 +2470,19 @@
     var left = delay;
     btn.disabled = true;
     btn.textContent = "Подожди " + left + "с…";
-    var timer = setInterval(function () {
+    // Интервал в реестре экрана: при уходе со страницы заданий showScreen()
+    // очистит его — перестанет тикать и мутировать отсоединённую от DOM кнопку.
+    var timer = trackTimer(setInterval(function () {
       left -= 1;
       if (left <= 0) {
         clearInterval(timer);
+        untrackTimer(timer);
         btn.disabled = false;
         btn.dataset.ready = "1";
         btn.textContent = "Забрать 🌾 " + (q.reward || 0);
         if (onReady) onReady();
       } else { btn.textContent = "Подожди " + left + "с…"; }
-    }, 1000);
+    }, 1000));
   }
 
   function claimQuest(q, btn, code) {
@@ -2141,9 +2546,11 @@
 
   // ---- Админ: общая статистика ----
   function loadAdminStats() {
+    var seq = navSeq;
     var body = $("#admin-body");
     if (body) body.innerHTML = "<div class='empty-note'>Загружаю…</div>";
     apiFetch("/api/admin/global-stats").then(function (res) {
+      if (seq !== navSeq) return;
       renderAdminStats(res);
     }).catch(function (err) {
       if (body) body.innerHTML = "<div class='empty-note'>Нет доступа или ошибка.</div>";
@@ -2208,23 +2615,40 @@
   }
 
   function handleError(err) {
+    // Уход с экрана обрывает летящие fetch — это штатная отмена, а не сбой.
+    if (err && err.name === "AbortError") return;
     console.error(err);
-    if (err && err.status === 401) toast("Не удалось подтвердить вход. Открой мини-приложение через Telegram.");
+    // Потеря сети (fetch кидает TypeError) — не то же, что ответ сервера 500:
+    // повтор имеет смысл только в первом случае, и человеку важно понять разницу.
+    var offline = (err && err.name === "TypeError") ||
+                  (typeof navigator !== "undefined" && navigator.onLine === false);
+    if (offline) toast("Нет соединения. Проверь сеть и попробуй снова.");
+    else if (err && err.status === 401) toast("Не удалось подтвердить вход. Открой мини-приложение через Telegram.");
     else toast("Что-то пошло не так. Попробуй ещё раз.");
   }
 
   // ---- Bind ----
   function bind() {
     $all("[data-nav]").forEach(function (b) {
-      b.addEventListener("click", function () { navigate(b.getAttribute("data-nav")); });
+      var go = function () { navigate(b.getAttribute("data-nav")); };
+      // #admin-badge — <span>, ему нужны роль и клавиатура; остальные уже кнопки.
+      if (b.tagName === "BUTTON") b.addEventListener("click", go);
+      else onActivate(b, go);
     });
     $all(".theme-opt").forEach(function (b) {
       b.addEventListener("click", function () {
         var t = b.getAttribute("data-theme-opt");
+        haptic("selection");
         applyTheme(t);
         if (state.me) state.me.theme = t;
         saveSetting({ theme: t }, "Тема обновлена.");
       });
+    });
+    // Hero «Карта дня» — главный вход к ежедневному раскладу.
+    var dayHero = $("#day-hero");
+    if (dayHero) dayHero.addEventListener("click", function () {
+      haptic("medium");
+      openQuestionSheet("single");
     });
     // Лист-шторка вопроса перед раскладом
     var qsGo = $("#q-sheet-go");
@@ -2291,6 +2715,36 @@
   // ---- Boot ----
   function boot() {
     if (TG) { try { TG.ready(); TG.expand(); } catch (e) {} }
+    // Открыто вне Telegram (просто браузер, без initData): любой запрос к API
+    // получит 401, а home останется пустым скелетом с вечным «Загружаю…».
+    // Показываем честный экран-заглушку вместо молчаливого провала.
+    //
+    // Исключение — localhost: там подставляем пустой TG-стаб, чтобы верстку
+    // можно было смотреть обычным браузером против локального API в DEV_MODE.
+    // Это безопасно за пределами машины разработчика: боевой API подпись
+    // всё равно не примет и ответит 401.
+    if (!TG || !TG.initData) {
+      var host = (window.location && window.location.hostname) || "";
+      if (host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "") {
+        var stub = {
+          initData: "dev-preview=1",
+          ready: function () {},
+          expand: function () {},
+          HapticFeedback: {
+            impactOccurred: function (k) { try { console.log("[haptic] impact:", k); } catch (e) {} },
+            notificationOccurred: function (k) { try { console.log("[haptic] notification:", k); } catch (e) {} },
+            selectionChanged: function () { try { console.log("[haptic] selection"); } catch (e) {} }
+          }
+        };
+        window.Telegram = window.Telegram || {};
+        window.Telegram.WebApp = stub;
+        TG = stub;
+      } else {
+        bind();
+        showScreen("noauth");
+        return;
+      }
+    }
     if (!API) { toast("API не настроен (js/config.js)."); }
     bind();
     showScreen("home");

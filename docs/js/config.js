@@ -1,15 +1,22 @@
 /*
  * MiniApp configuration.
  *
- * Set API_BASE to your deployed API origin (the VPS behind Caddy), with NO
- * trailing slash. During local development you can point it at your machine
- * and run the API with API_DEV_MODE=1.
+ * API_BASE — origin развёрнутого API (VPS за Caddy), без слеша на конце.
  *
- * The MiniApp itself is static and is hosted on GitHub Pages; only this file
- * needs to change between environments.
+ * Значение ниже — ВРЕМЕННЫЙ туннель разработки: trycloudflare выдаёт
+ * новый адрес на каждый рестарт, поэтому захардкоженный здесь адрес
+ * рано или поздно протухает, а статика на GitHub Pages остаётся без API.
+ * Подставь сюда постоянный домен, когда он появится.
+ *
+ * Локальная разработка: на localhost адрес можно перебить без правки
+ * файла — ?api=https://... или localStorage.tarot_api_base (см. app.js).
+ * На боевом хосте override СОЗНАТЕЛЬНО игнорируется: иначе ссылка
+ * вида ?api=чужой-сервер увозила бы initData постороннему человеку.
+ *
+ * Dev-режим живёт на СЕРВЕРЕ (API_DEV_MODE=1). Клиенту отдельный флаг не
+ * нужен: без Telegram WebApp он просто не шлёт заголовок авторизации.
+ * Прежний флаг DEV нигде не читался и обещал несуществующее поведение — убран.
  */
 window.TAROT_CONFIG = {
-  API_BASE: "https://shortcuts-add-jpeg-submission.trycloudflare.com",
-  // When true, the app won't require Telegram WebApp (pairs with API_DEV_MODE=1).
-  DEV: false,
+  API_BASE: "https://api.arcanegoose.space",
 };
