@@ -136,25 +136,34 @@
           <span class="qb-chevron">›</span>
         </button>
 
-        <!-- Premium — последний блок главной. Оформляется прямо здесь, оплата
-             звёздами Telegram; трактователя человек выбирает сам. -->
+        <!-- Premium — последняя строка главной. В покое это обычная кнопка-строка,
+             как «Тропа Гуся»; по тапу разворачивается карточка с оформлением.
+             Свернуть можно тапом по шапке или прокруткой вверх. -->
         <div id="premium-card" class="premium-card" hidden>
-          <div class="pc-head">
+          <button id="premium-toggle" class="pc-toggle" type="button"
+                  aria-expanded="false" aria-controls="premium-body">
             <span class="pc-mark" aria-hidden="true">✦</span>
-            <div class="pc-titles">
-              <span class="pc-eyebrow">Подписка</span>
+            <span class="pc-titles">
               <span class="pc-title">Аркан Premium</span>
-            </div>
+              <span id="premium-subline" class="pc-subline">Все расклады без дневных лимитов</span>
+            </span>
             <span id="premium-badge" class="premium-badge">FREE</span>
+            <span class="pc-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div id="premium-body" class="pc-body">
+            <div class="pc-body-clip">
+              <div class="pc-body-inner">
+                <p id="premium-card-sub" class="pc-sub">Все расклады, глубокие разборы и диалог с картой — без дневных ограничений.</p>
+                <p id="premium-until" class="pc-until" hidden></p>
+                <button id="premium-subscribe" class="pc-btn" type="button">Оформить</button>
+                <p id="premium-card-foot" class="pc-foot">
+                  Оформляется здесь, оплата — звёздами Telegram, автопродление раз в 30 дней.
+                  Отменить можно в любой момент. После оформления зайди в «Трактователи»
+                  и выбери своего — один платный трактователь входит в подписку.
+                </p>
+              </div>
+            </div>
           </div>
-          <p id="premium-card-sub" class="pc-sub">Все расклады, глубокие разборы и диалог с картой — без дневных ограничений.</p>
-          <p id="premium-until" class="pc-until" hidden></p>
-          <button id="premium-subscribe" class="pc-btn" type="button">Оформить</button>
-          <p id="premium-card-foot" class="pc-foot">
-            Оформляется здесь, оплата — звёздами Telegram, автопродление раз в 30 дней.
-            Отменить можно в любой момент. После оформления зайди в «Трактователи»
-            и выбери своего — один платный трактователь входит в подписку.
-          </p>
         </div>
       </section>
 

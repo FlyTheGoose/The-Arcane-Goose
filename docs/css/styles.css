@@ -1637,63 +1637,77 @@ body {
 }
 
 /* ---- Баннеры на главной ---- */
-/* Premium — последняя карточка главной.
-   Анимация: не бегущий блик (читался как «загрузка»), а медленное дыхание
-   ауры вокруг звезды + мягкий подъём карточки при появлении. Один цикл 9 с,
-   амплитуда маленькая — фон не мигает и не отвлекает от чтения. */
+/* Premium — последняя строка главной и по умолчанию СВЁРНУТА: это обычная
+   кнопка-строка в одном ряду с «Тропой Гуся», а не большой блок.
+   Тап по шапке разворачивает карточку (max-height + плавное проявление),
+   повторный тап или прокрутка вверх — сворачивает. */
 .premium-card {
   position: relative; overflow: hidden;
-  margin-top: 14px; padding: 16px;
-  border: 1px solid var(--line-strong);
+  margin-top: 10px;
+  border: 1px solid var(--panel-border);
   border-radius: var(--radius);
-  background:
-    radial-gradient(120% 130% at 0% 0%, var(--tint), transparent 62%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(0, 0, 0, 0.18)),
-    var(--panel);
+  background: var(--panel);
   -webkit-backdrop-filter: blur(var(--blur, 14px)) saturate(1.45);
   backdrop-filter: blur(var(--blur, 14px)) saturate(1.45);
-  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  animation: pcRise 0.6s cubic-bezier(0.22, 0.68, 0.35, 1) both;
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
-@keyframes pcRise {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: none; }
+/* Развёрнутая — акцентная рамка и золотая аура, как «премиум-уровень». */
+.premium-card.is-open {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-1), 0 0 26px -6px var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
-/* Аура: медленно «дышит», в такт с искрой в шапке. */
+/* Аура живёт только в развёрнутом виде: у свёрнутой строки нечему «дышать». */
 .premium-card::before {
   content: ""; position: absolute; pointer-events: none;
-  width: 240px; height: 240px; right: -90px; top: -120px;
+  width: 240px; height: 240px; right: -90px; top: -130px;
   border-radius: 50%;
   background: radial-gradient(circle, var(--glow), transparent 68%);
-  opacity: 0.5;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.premium-card.is-open::before {
+  opacity: 0.55;
   animation: pcAura 9s ease-in-out infinite;
 }
 @keyframes pcAura {
   0%, 100% { opacity: 0.34; transform: scale(0.94); }
-  50%      { opacity: 0.62; transform: scale(1.06); }
+  50%      { opacity: 0.6;  transform: scale(1.06); }
 }
-.pc-head {
+
+/* Свёрнутая строка: та же геометрия, что у .quests-banner (12/14 px, 17px). */
+.pc-toggle {
   position: relative; z-index: 1;
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 12px 14px; margin: 0;
+  background: none; border: 0; cursor: pointer; text-align: left;
+  color: var(--ink); font-family: var(--font-ui);
+  -webkit-tap-highlight-color: transparent;
 }
+.pc-toggle:active .pc-title { opacity: 0.85; }
 .pc-mark {
   flex: none; font-size: 18px; line-height: 1; color: var(--gold);
   text-shadow: 0 0 10px var(--glow);
-  animation: pcTwinkle 4.5s ease-in-out infinite;
 }
+.premium-card.is-open .pc-mark { animation: pcTwinkle 4.5s ease-in-out infinite; }
 @keyframes pcTwinkle {
   0%, 100% { opacity: 0.75; transform: scale(1); }
-  50%      { opacity: 1; transform: scale(1.12); }
+  50%      { opacity: 1;    transform: scale(1.12); }
 }
-.pc-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.pc-eyebrow {
-  font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.1em;
-  color: var(--ink-sub);
-}
+.pc-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .pc-title {
-  font-family: var(--font-display); font-size: 19px; font-weight: 600;
+  font-family: var(--font-display); font-size: 17px; font-weight: 600;
   color: var(--gold); line-height: 1.15;
 }
+.pc-subline {
+  font-size: 12px; color: var(--ink-sub); line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pc-chevron {
+  flex: none; font-size: 15px; line-height: 1; color: var(--ink-sub); opacity: 0.7;
+  transition: transform 0.22s ease;
+}
+.premium-card.is-open .pc-chevron { transform: rotate(180deg); }
 .premium-badge {
   flex: none; font-size: 9.5px; font-weight: 800; letter-spacing: 0.09em; line-height: 1;
   padding: 5px 9px; border-radius: 999px;
@@ -1707,16 +1721,31 @@ body {
   border-color: transparent;
   box-shadow: 0 0 12px var(--glow);
 }
-.pc-sub {
+
+/* Тело: раскрывается по реальной высоте контента (пиксели ставит JS).
+   Грид-трюк 0fr→1fr в WebView Telegram схлопывался в 0 из-за overflow:hidden
+   на внутреннем слое, поэтому высота считается по факту и анимируется
+   max-height — предсказуемо в любом движке. */
+.pc-body {
   position: relative; z-index: 1;
-  margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--ink-sub);
+  max-height: 0; overflow: hidden;
+  transition: max-height 0.3s cubic-bezier(0.22, 0.68, 0.35, 1);
+}
+.pc-body-clip { overflow: visible; }
+.pc-body-inner {
+  padding: 0 16px 15px;
+  opacity: 0; transform: translateY(-4px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.premium-card.is-open .pc-body-inner { opacity: 1; transform: none; transition-delay: 0.05s; }
+
+.pc-sub {
+  margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--ink-sub);
 }
 .pc-until {
-  position: relative; z-index: 1;
   margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--gold);
 }
 .pc-btn {
-  position: relative; z-index: 1;
   width: 100%; margin-top: 14px; min-height: 46px;
   border: 1px solid var(--line-strong); border-radius: 999px; cursor: pointer;
   background: linear-gradient(135deg, var(--accent), var(--gold-deep));
@@ -1734,12 +1763,12 @@ body {
   cursor: default;
 }
 .pc-foot {
-  position: relative; z-index: 1;
   margin-top: 10px; font-size: 11px; line-height: 1.5; color: var(--ink-sub);
   opacity: 0.85;
 }
 @media (prefers-reduced-motion: reduce) {
-  .premium-card, .premium-card::before, .pc-mark { animation: none; }
+  .premium-card::before, .pc-mark { animation: none; }
+  .pc-body, .pc-body-inner, .pc-chevron { transition: none; }
 }
 /* Моя неделя — лунная вуаль слева */
 .week-banner {

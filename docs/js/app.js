@@ -448,6 +448,119 @@
     } catch (e) { return ""; }
   }
 
+  // ---- Premium: свёрнутая строка, которая разворачивается по тапу ----
+  // Состояние живёт в модуле: при перерисовке (loadMe после оплаты) карточка
+  // не «захлопывается» под руками человека.
+  var premiumOpen = false;
+
+  // Прокрутка вверх закрывает развёрнутую подписку: жест «назад к началу»
+  // не должен оставлять на экране открытую форму оплаты.
+  var premiumRevealTimer = null;
+  var premiumHeightTimer = null;
+
+  // Раскрытие: max-height в пикселях по реальной высоте контента. Чистый CSS
+  // (grid 0fr→1fr) в WebView Telegram схлопывался, поэтому высоту считаем сами.
+  // Небольшой запас 6px — чтобы тень/округление последнего абзаца не обрезались.
+  function premiumContentHeight() {
+    var inner = $("#premium-body .pc-body-inner");
+    return inner ? (inner.offsetHeight + 6) : 0;
+  }
+
+  function setPremiumOpen(open) {
+    var card = $("#premium-card");
+    var toggle = $("#premium-toggle");
+    var body = $("#premium-body");
+    if (!card || !body || !toggle) return;
+    premiumOpen = !!open;
+    card.classList.toggle("is-open", premiumOpen);
+    toggle.setAttribute("aria-expanded", premiumOpen ? "true" : "false");
+    if (premiumRevealTimer) { clearTimeout(premiumRevealTimer); premiumRevealTimer = null; }
+    if (premiumHeightTimer) { clearTimeout(premiumHeightTimer); premiumHeightTimer = null; }
+    if (premiumOpen) {
+      // Две ступени: конкретная высота (чтобы сработал transition), затем
+      // "none" — иначе смена текста (цена, дата) обрежется старой высотой.
+      body.style.maxHeight = premiumContentHeight() + "px";
+      premiumHeightTimer = setTimeout(function () {
+        premiumHeightTimer = null;
+        if (premiumOpen) body.style.maxHeight = "none";
+      }, 320);
+      premiumAnchor();
+      return;
+    }
+    // Из "none" переход не стартует: фиксируем текущую высоту, форсируем
+    // reflow и только потом обнуляем.
+    body.style.maxHeight = (body.getBoundingClientRect().height || premiumContentHeight()) + "px";
+    void body.offsetHeight;
+    body.style.maxHeight = "0px";
+    premiumScrollWatch.anchor = null;
+  }
+
+  // Раскрытая карточка должна пережить перерисовку и смену текста (цена, дата).
+  function syncPremiumHeight() {
+    if (!premiumOpen) return;
+    var body = $("#premium-body");
+    if (!body) return;
+    var card = $("#premium-card");
+    if (card) card.classList.add("is-open");
+    body.style.maxHeight = "none";
+  }
+
+  function togglePremium() {
+    haptic("light");
+    setPremiumOpen(!premiumOpen);
+    if (!premiumOpen) return;
+    // Раскрытую карточку подтягиваем в видимую зону: иначе форма оплаты
+    // окажется ниже края экрана и человек не поймёт, что произошло.
+    var card = $("#premium-card");
+    var sc = $(".scroll");
+    if (!card || !sc) return;
+    premiumRevealTimer = setTimeout(function () {
+      premiumRevealTimer = null;
+      if (!premiumOpen) return;
+      var cardBox = card.getBoundingClientRect();
+      var scBox = sc.getBoundingClientRect();
+      var overflow = cardBox.bottom - scBox.bottom;
+      if (overflow <= 0) return;
+      // Докручиваем ровно недостающую часть, а не scrollIntoView:
+      // он на iOS/Telegram дёргает страницу целиком.
+      sc.scrollTop += overflow + 12;
+      // Новая позиция становится точкой отсчёта жеста «вверх».
+      premiumAnchor();
+    }, 340);
+  }
+
+  // Прокрутка вверх закрывает развёрнутую подписку: жест «назад к началу»
+  // не должен оставлять на экране открытую форму оплаты.
+  //
+  // Считаем не дельту одного события (она зависит от того, как браузер
+  // разбил движение на кадры), а абсолютное смещение от позиции раскрытия:
+  // ушёл выше неё на PREMIUM_CLOSE_DISTANCE — карточка свернулась.
+  var PREMIUM_CLOSE_DISTANCE = 40;
+  var premiumScrollWatch = { attached: false, lockUntil: 0, anchor: null };
+
+  function premiumAnchor() {
+    var sc = $(".scroll");
+    premiumScrollWatch.anchor = sc ? sc.scrollTop : null;
+    premiumScrollWatch.lockUntil = Date.now() + 600;
+  }
+
+  function watchPremiumScroll() {
+    if (premiumScrollWatch.attached) return;
+    var sc = $(".scroll");
+    if (!sc) return;
+    premiumScrollWatch.attached = true;
+    sc.addEventListener("scroll", function () {
+      if (!premiumOpen) return;
+      // Пока карточка доезжает в видимую зону после раскрытия, её собственный
+      // программный скролл не должен засчитаться как «человек листает вверх».
+      if (Date.now() < premiumScrollWatch.lockUntil) return;
+      var anchor = premiumScrollWatch.anchor;
+      if (anchor == null) return;
+      if (sc.scrollTop > anchor - PREMIUM_CLOSE_DISTANCE) return;
+      setPremiumOpen(false);
+    }, { passive: true });
+  }
+
   function renderPremium(me) {
     var f = me.features || {};
     var active = !!f.monetization_active;
@@ -473,6 +586,14 @@
       sub.textContent = isPrem
         ? "Подписка активна: все расклады, глубокие разборы и диалог с картой без дневных ограничений."
         : "Все расклады, глубокие разборы и диалог с картой — без дневных ограничений.";
+    }
+    // Подпись свёрнутой строки: коротко объясняет, что даёт подписка,
+    // без открытия карточки.
+    var subline = $("#premium-subline");
+    if (subline) {
+      subline.textContent = isPrem
+        ? "Активна · все расклады открыты"
+        : "Все расклады без дневных лимитов";
     }
     var until = $("#premium-until");
     if (until) {
@@ -508,6 +629,9 @@
         btn.onclick = function () { startPurchase("premium_sub"); };
       }
     }
+    // Перерисовка при открытой карточке не должна её схлопывать,
+    // а после смены текста (цена, дата) высота должна пересчитаться.
+    if (premiumOpen) syncPremiumHeight();
   }
 
   function updateStars(limits) {
@@ -2717,6 +2841,11 @@
       haptic("medium");
       openQuestionSheet("single");
     });
+    // Premium: тап по шапке разворачивает/сворачивает; прокрутка вверх
+    // закрывает открытую карточку (см. watchPremiumScroll).
+    var pToggle = $("#premium-toggle");
+    if (pToggle) pToggle.addEventListener("click", togglePremium);
+    watchPremiumScroll();
     // Лист-шторка вопроса перед раскладом
     var qsGo = $("#q-sheet-go");
     if (qsGo) qsGo.addEventListener("click", confirmQuestionSheet);
