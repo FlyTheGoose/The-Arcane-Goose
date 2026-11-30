@@ -481,6 +481,20 @@
       until.textContent = hasUntil ? ("Активна до " + fmtDate(me.premium_until)) : "";
     }
 
+    // Абзац про «один трактователь входит» — только там, где это правда
+    // (сервер может выключить флаг INTERP_INCLUDED_IN_PREMIUM).
+    var foot = $("#premium-card-foot");
+    if (foot) {
+      var included = !!(f.interp_included_in_premium);
+      foot.hidden = !included;
+      if (included) {
+        foot.textContent = "Оформляется здесь, оплата — звёздами Telegram, " +
+          "автопродление раз в " + days + " дней. Отменить можно в любой момент. " +
+          "После оформления зайди в «Трактователи» и выбери своего — " +
+          "один платный трактователь входит в подписку.";
+      }
+    }
+
     var btn = $("#premium-subscribe");
     if (btn) {
       btn.classList.toggle("is-active", isPrem);
