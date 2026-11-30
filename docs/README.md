@@ -1,45 +1,50 @@
 # Таро MiniApp (front-end)
 
-Статическое Telegram WebApp на чистом HTML/CSS/JS. Хостится на **GitHub Pages**,
-а данные берёт из API (`tarot_bot/api.py`) на VPS.
+Публичная статика Telegram-WebApp: только HTML/CSS/JS, без кода бота.
+Исходники и backend живут в приватном репозитории `The-Arcane-Goose-Code`;
+сюда выкладывается собранный фронт.
 
-## Файлы
+## Где что
+
+Pages настроен на ветку `main`, папку **`/docs`**:
 
 ```
-webapp/
+docs/
 ├─ index.html        # разметка всех экранов
 ├─ css/styles.css    # две темы: noir (по умолчанию) и violet
 └─ js/
    ├─ config.js      # АДРЕС API — единственное, что меняется между средами
-   └─ app.js         # вся логика
+   ├─ app.js         # вся логика
+   └─ ritual.js      # анимация расклада
 ```
 
-## Настройка
+Страница: <https://flythegoose.github.io/The-Arcane-Goose/>.
+`docs/` — единственная живая копия. Файлы в корне репозитория больше не используются
+и удалены, чтобы никто случайно не правил устаревшую копию.
 
-1. Открой `js/config.js` и укажи `API_BASE` — адрес твоего API (без слеша в конце):
-   ```js
-   window.TAROT_CONFIG = { API_BASE: "https://api.your-domain.tld", DEV: false };
-   ```
-2. Залей папку `webapp/` в репозиторий и включи **GitHub Pages** (Settings → Pages → Deploy from branch).
-3. В [@BotFather](https://t.me/BotFather) → `/setmenubutton` (или Bot Settings → Menu Button) укажи URL страницы GitHub Pages.
-4. На сервере в `.env` пропиши `WEBAPP_ORIGIN=https://username.github.io` (тот же origin, без пути) — это CORS.
+## API
+
+`docs/js/config.js` → `API_BASE: "https://api.arcanegoose.space"` (без слеша в конце).
+Сервер должен пускать этот origin в CORS: `WEBAPP_ORIGIN=https://flythegoose.github.io`.
+
+## Обновление
+
+Фронт собирается из приватного репозитория (`webapp/`) и копируется в `docs/`.
+Руками в `docs/` править можно, но следующая выкладка это перезапишет.
 
 ## Авторизация
 
 Приложение отправляет `Telegram.WebApp.initData` в заголовке `Authorization: tma <initData>`.
-Сервер проверяет подпись (HMAC-SHA256 по `BOT_TOKEN`). Никаких секретов во front-end нет.
+Сервер проверяет подпись (HMAC-SHA256 по `BOT_TOKEN`). Секретов во front-end нет.
 
 ## Локальная разработка
 
-Запусти API с `API_DEV_MODE=1` (пропускает проверку Telegram) и открой `index.html` через любой
-статический сервер, например:
+Запусти API с `API_DEV_MODE=1` и открой страницу через статический сервер:
+
 ```bash
-cd webapp && python -m http.server 5173
+cd docs && python -m http.server 5173
 ```
-Укажи в `config.js` локальный `API_BASE` (напр. `http://localhost:8080`) и добавь этот origin в `WEBAPP_ORIGIN`.
 
-## Колоды / PNG
-
-Карты рисуются как emoji-заглушки, но если для колоды есть PNG на сервере
-(`tarot_bot/assets/cards/<deck>/<card_id>.png`, 360×540) — он автоматически подтягивается
-через `/api/card-image/<deck>/<card_id>`. Ничего менять во front-end не нужно.
+На localhost адрес API можно перебить без правки файла: `?api=http://localhost:8080`.
+На боевом хосте override намеренно игнорируется — иначе ссылка вида `?api=чужой-сервер`
+увезла бы initData постороннему человеку.
