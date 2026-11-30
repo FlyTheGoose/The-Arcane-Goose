@@ -336,9 +336,12 @@
     if (!wrap) return;
     wrap.innerHTML = "";
     var list = (res && res.interpreters) || [];
-    if (res && res.premium_includes_one) {
+    // Подсказку про «один трактователь входит в Premium» показывает только
+    // действующим подписчикам: бесплатному она читалась как реклама посреди
+    // списка, а про саму подписку он узнаёт из карточки на главной.
+    if (res && res.premium_includes_one && res.is_premium) {
       wrap.appendChild(el("div", "readers-hint",
-        "В Premium входит один платный трактователь на выбор — пока подписка активна. Остальные можно купить навсегда."));
+        "Premium активен — выбери здесь одного платного трактователя, он будет работать, пока жива подписка. Остальные покупаются навсегда."));
     }
     list.forEach(function (r) {
       var card = el("div", "reader-card");
@@ -449,32 +452,46 @@
     var f = me.features || {};
     var active = !!f.monetization_active;
     var isPrem = !!me.is_premium;
-    var showUpsell = active && !isPrem && !me.is_admin;
-    var group = $("#premium-group");
-    var banner = $("#premium-banner");
-    if (group) group.hidden = !active;
-    if (banner) banner.hidden = !showUpsell;
+    var card = $("#premium-card");
+    // Карточка живёт на главной последней и показывается всем, у кого включена
+    // монетизация: бесплатному — как оффер, подписчику — как статус. Админу
+    // оффер не нужен: у него и так всё открыто.
+    var show = active && !me.is_admin;
+    if (card) card.hidden = !show;
+    if (!show) return;
+
+    var price = (f.subscription && f.subscription.price_stars) || 0;
+    var days = (f.subscription && f.subscription.period_days) || 30;
 
     var badge = $("#premium-badge");
     if (badge) {
-      badge.textContent = me.is_admin ? "ADMIN" : (isPrem ? "PREMIUM" : "FREE");
-      badge.classList.toggle("is-premium", isPrem || me.is_admin);
+      badge.textContent = isPrem ? "PREMIUM" : "FREE";
+      badge.classList.toggle("is-premium", isPrem);
+    }
+    var sub = $("#premium-card-sub");
+    if (sub) {
+      sub.textContent = isPrem
+        ? "Подписка активна: все расклады, глубокие разборы и диалог с картой без дневных ограничений."
+        : "Все расклады, глубокие разборы и диалог с картой — без дневных ограничений.";
     }
     var until = $("#premium-until");
-    if (until) until.textContent = (isPrem && me.premium_until) ? ("до " + fmtDate(me.premium_until)) : "";
+    if (until) {
+      var hasUntil = !!(isPrem && me.premium_until);
+      until.hidden = !hasUntil;
+      until.textContent = hasUntil ? ("Активна до " + fmtDate(me.premium_until)) : "";
+    }
 
-    var sub = $("#premium-subscribe");
-    if (sub) {
-      var price = (f.subscription && f.subscription.price_stars) || 0;
-      var days = (f.subscription && f.subscription.period_days) || 30;
-      if (isPrem || me.is_admin) {
-        sub.textContent = "✓ Premium активен";
-        sub.disabled = true;
-        sub.onclick = null;
+    var btn = $("#premium-subscribe");
+    if (btn) {
+      btn.classList.toggle("is-active", isPrem);
+      if (isPrem) {
+        btn.textContent = "✓ Premium активен";
+        btn.disabled = true;
+        btn.onclick = null;
       } else {
-        sub.textContent = "⭐ " + price + " / " + days + " дн.";
-        sub.disabled = false;
-        sub.onclick = function () { startPurchase("premium_sub"); };
+        btn.textContent = "Оформить · ⭐ " + price + " / " + days + " дн.";
+        btn.disabled = false;
+        btn.onclick = function () { startPurchase("premium_sub"); };
       }
     }
   }
@@ -1375,10 +1392,24 @@
       res.decks.forEach(function (d) {
         var soon = !!d.coming_soon;
         var item = el("div", "deck-item" + (d.selected ? " selected" : "") + (soon ? " soon" : ""));
+        // Витрина колоды — её рубашка. Раньше тут был пустой цветной квадрат
+        // (палитра без рисунка), из-за чего список выглядел недоделанным.
         var sw = el("div", "deck-swatch");
         var pal = d.palette || {};
         sw.style.background = pal.bg || "#222";
         sw.style.borderColor = pal.border || pal.text || "#d9c08a";
+        // Скоро-колода без арта: настоящей рубашки нет, остаётся палитра.
+        if (!soon) {
+          var swImg = document.createElement("img");
+          swImg.alt = "";
+          swImg.loading = "lazy";
+          swImg.onload = function () { sw.classList.add("hasimg"); swImg.classList.add("loaded"); };
+          swImg.onerror = function () { swImg.remove(); };
+          // Старый API не отдаёт поле back — адрес собираем сами, чтобы
+          // рубашка появилась без выкатки сервера.
+          swImg.src = API + (d.back || ("/api/card-back/" + encodeURIComponent(d.id)));
+          sw.appendChild(swImg);
+        }
         item.appendChild(sw);
         var info = el("div", "deck-info");
         info.appendChild(el("div", "deck-title", (d.emoji ? d.emoji + " " : "") + d.name));
@@ -1758,16 +1789,16 @@
       en: "Both the buttons and the readings will use it.",
       uk: "\u0426\u0456\u0454\u044e \u043c\u043e\u0432\u043e\u044e \u0431\u0443\u0434\u0443\u0442\u044c \u0456 \u043a\u043d\u043e\u043f\u043a\u0438, \u0456 \u0442\u043b\u0443\u043c\u0430\u0447\u0435\u043d\u043d\u044f."
     },
-    "ui.back":         { ru: "\u2039 \u041d\u0430\u0437\u0430\u0434", en: "\u2039 Back", uk: "\u2039 \u041d\u0430\u0437\u0430\u0434" },
+    "ui.back":         { ru: "\u041d\u0430\u0437\u0430\u0434", en: "Back", uk: "\u041d\u0430\u0437\u0430\u0434" },
     "ui.manual_other": {
-      ru: "\u2039 \u0414\u0440\u0443\u0433\u043e\u0439 \u0440\u0430\u0441\u043a\u043b\u0430\u0434",
-      en: "\u2039 Another spread",
-      uk: "\u2039 \u0406\u043d\u0448\u0438\u0439 \u0440\u043e\u0437\u043a\u043b\u0430\u0434"
+      ru: "\u0414\u0440\u0443\u0433\u043e\u0439 \u0440\u0430\u0441\u043a\u043b\u0430\u0434",
+      en: "Another spread",
+      uk: "\u0406\u043d\u0448\u0438\u0439 \u0440\u043e\u0437\u043a\u043b\u0430\u0434"
     },
     "ui.chat_back": {
-      ru: "\u2039 \u041a \u0440\u0430\u0441\u043a\u043b\u0430\u0434\u0443",
-      en: "\u2039 Back to spread",
-      uk: "\u2039 \u0414\u043e \u0440\u043e\u0437\u043a\u043b\u0430\u0434\u0443"
+      ru: "\u041a \u0440\u0430\u0441\u043a\u043b\u0430\u0434\u0443",
+      en: "Back to spread",
+      uk: "\u0414\u043e \u0440\u043e\u0437\u043a\u043b\u0430\u0434\u0443"
     },
     "ui.title_spread":       { ru: "\u0420\u0430\u0441\u043a\u043b\u0430\u0434", en: "Spread", uk: "\u0420\u043e\u0437\u043a\u043b\u0430\u0434" },
     "ui.title_manual":       { ru: "◈ Ручной ввод", en: "◈ Manual entry", uk: "◈ Ручне введення" },
@@ -2341,13 +2372,24 @@
     state.coins = coins || null;
     var pill = $("#coins-pill");
     var qb = $("#quests-banner");
-    if (!coins || !coins.quests_active) {
-      if (pill) pill.hidden = true;
-      if (qb) qb.hidden = true;
-      return;
-    }
-    if (pill) { pill.hidden = false; $("#coins-balance").textContent = String(coins.balance || 0); }
+    // Тропа Гуся — часть витрины главной и видна всегда. Раньше баннер
+    // скрывался вместе с балансом, и вход в задания пропадал целиком,
+    // хотя зёрна всё равно начисляются (например, за карту дня и календарь).
+    var on = !!(coins && coins.quests_active);
+    if (pill) pill.hidden = !on || !coins;
     if (qb) qb.hidden = false;
+    if (coins) {
+      // Подпись держим честной и без «заданий»: на старте зёрна даёт
+      // календарь и карта дня, даже когда задания ещё закрыты.
+      $("#coins-balance").textContent = String(coins.balance || 0);
+      var sub = $("#quests-banner-sub");
+      if (sub) {
+        var bal = coins.balance || 0;
+        sub.textContent = bal > 0
+          ? "У тебя " + bal + " " + (coinWord(bal, coins.forms) || "зёрен") + " · зёрнами можно оплатить расклад"
+          : (on ? "Выполняй задания — получай зёрна" : "Зёрна за карту дня, календарь и задания");
+      }
+    }
   }
 
   // ---- Тропа Гуся (quests) ----
@@ -2391,9 +2433,20 @@
     list.innerHTML = "";
     var quests = res.quests || [];
     if (!res.active || !quests.length) {
-      list.innerHTML = "<div class='empty-note'>Заданий пока нет. Загляни позже 🌱</div>";
+      // Экран не должен выглядеть пустым: объясняем, что идёт подготовка,
+      // и не отправляем человека в тупик с надписью «заданий нет».
+      var note = res.active
+        ? "Заданий пока нет. Загляни позже 🌱"
+        : "Тропа Гуся скоро откроется: задания и зёрна уже готовятся. Заходи позже 🌱";
+      list.innerHTML = "<div class='empty-note'>" + note + "</div>";
+      if (prices) prices.hidden = !res.active;
+      var head = $(".quests-coins-head");
+      if (head) head.hidden = !res.active;
       return;
     }
+    if (prices) prices.hidden = false;
+    var head2 = $(".quests-coins-head");
+    if (head2) head2.hidden = false;
     var delay = res.claim_delay_sec || 15;
     quests.forEach(function (q) { list.appendChild(questCard(q, delay)); });
   }

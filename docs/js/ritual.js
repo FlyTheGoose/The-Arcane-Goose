@@ -574,8 +574,10 @@ window.Ritual = (function () {
   function active() { return !!scene; }
 
   // ---------------------------------------------------------- typed reading
-  // Средняя скорость чтения про себя — около 20 знаков/с. Берём чуть быстрее.
-  var CPS = 29;
+  // Печать трактовки. Было 29 знаков/с — на длинном разборе человек успевал
+  // уйти со страницы раньше, чем читал. Ускорение на 40% по скорости:
+  // 29 → ~41 знак/с (интервал 1000/CPS падает ровно на 40%).
+  var CPS = 41;
 
   function typeInto(host, text, done) {
     if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; }
@@ -632,12 +634,14 @@ window.Ritual = (function () {
       if (idx >= first.length) { caret.remove(); finishNow(); return; }
       var ch = first.charAt(idx - 1);
       var d = 1000 / CPS;
-      if (ch === "," || ch === ";" || ch === ":") d += 90;
-      else if (ch === "." || ch === "!" || ch === "?") d += 180;
-      else if (ch === "\u2014") d += 70;
+      // Паузы на пунктуации тоже сжаты на 40%: иначе на запятых и точках
+      // ускорение съедалось бы и текст всё равно тянулся.
+      if (ch === "," || ch === ";" || ch === ":") d += 54;
+      else if (ch === "." || ch === "!" || ch === "?") d += 108;
+      else if (ch === "\u2014") d += 42;
       typeTimer = setTimeout(step, d);
     }
-    typeTimer = setTimeout(step, 180);
+    typeTimer = setTimeout(step, 108);
   }
 
   return { start: start, finish: finish, stop: stop, active: active,

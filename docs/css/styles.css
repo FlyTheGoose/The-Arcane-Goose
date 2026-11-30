@@ -135,9 +135,28 @@ body {
   color: var(--gold); margin: 4px 0 2px;
 }
 .screen-sub { color: var(--ink-sub); font-size: 14px; margin-bottom: 16px; }
+
+/* Назад — пилюля: тонкая рамка, заметный размер, но без визуального шума.
+   Раньше это была почти невидимая текстовая ссылка, в которую трудно попасть. */
 .back-link {
-  background: none; border: none; color: var(--ink-sub);
-  font-family: var(--font-ui); font-size: 14px; padding: 6px 0; margin-bottom: 6px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 0 16px 0 12px; margin: 2px 0 10px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(0, 0, 0, 0.16));
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  color: var(--ink); font-family: var(--font-ui); font-size: 14px; font-weight: 600;
+  letter-spacing: 0.01em; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: transform 0.15s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.back-link .back-arrow {
+  font-size: 19px; line-height: 1; color: var(--gold);
+  transform: translateY(-1px);
+}
+.back-link .back-label { line-height: 1; }
+.back-link:active { transform: scale(0.97); border-color: var(--gold-deep); color: var(--gold); }
+@media (hover: hover) {
+  .back-link:hover { border-color: var(--gold-deep); color: var(--gold); }
 }
 
 /* ---- Hero ---- */
@@ -527,7 +546,18 @@ body {
   background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius); padding: 15px;
 }
 .deck-item.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold-deep) inset; }
-.deck-swatch { width: 46px; height: 60px; flex: none; border-radius: 8px; border: 2px solid; }
+.deck-swatch {
+  width: 46px; height: 60px; flex: none; border-radius: 8px; border: 2px solid;
+  position: relative; overflow: hidden; display: grid; place-items: center;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
+}
+.deck-swatch img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
+  opacity: 0; transition: opacity 0.2s ease;
+}
+.deck-swatch img.loaded { opacity: 1; }
+.deck-swatch.hasimg { border-color: var(--line-strong); background: rgba(0, 0, 0, 0.3); }
 .deck-info { flex: 1; }
 .deck-title { font-family: var(--font-display); font-size: 19px; font-weight: 600; color: var(--gold); }
 .deck-desc { font-size: 12px; color: var(--ink-sub); margin-top: 2px; }
@@ -1204,7 +1234,7 @@ body {
   .spread-card:hover, .btn-mini:hover, .btn-premium:hover, .home-action:hover,
   .reader-pill:hover, .rank-box:hover, .deck-item:hover, .back-item:hover:not(.locked),
   .coins-pill:hover, .quests-banner:hover, .quest-btn:hover:not(:disabled),
-  .pcard:hover, .week-banner:hover, .premium-banner:hover, .hist-item:hover,
+  .pcard:hover, .week-banner:hover, .hist-item:hover,
   .reader-action:hover:not(:disabled) {
     transform: scale(1.03);
     border-color: var(--gold-deep);
@@ -1212,14 +1242,14 @@ body {
 }
 .spread-card, .btn-mini, .btn-premium, .home-action, .reader-pill, .rank-box,
 .deck-item, .back-item, .coins-pill, .quests-banner, .quest-btn, .pcard,
-.week-banner, .premium-banner, .hist-item, .reader-action {
+.week-banner, .hist-item, .reader-action {
   transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 /* Быстрое нажатие — упругий отклик */
 .spread-card:active, .btn-mini:active, .btn-premium:active, .home-action:active,
 .reader-pill:active, .rank-box:active, .deck-item:active, .back-item:active:not(.locked),
 .coins-pill:active, .quests-banner:active, .quest-btn:active:not(:disabled),
-.pcard:active, .week-banner:active, .premium-banner:active, .hist-item:active,
+.pcard:active, .week-banner:active, .hist-item:active,
 .reader-action:active:not(:disabled), .tab:active {
   transform: scale(0.95);
 }
@@ -1447,7 +1477,7 @@ body {
    Одна общая rules-группа для всех «панелей»: blur фона + глубокая тень +
    верхняя светлая кромка. Отдельные selected-состояния ниже. */
 .group-head, .spread-card, .reader-pill, .rank-box, .deck-cta,
-.week-banner, .premium-banner, .quests-banner, .interp-block, .deep-text,
+.week-banner, .quests-banner, .interp-block, .deep-text,
 .week-summary, .set-group, .hist-item, .deck-item, .reader-card, .quest-card,
 .q-sheet-card, .stars, .admin-stat, .admin-fb, .admin-topcards {
   -webkit-backdrop-filter: blur(var(--blur)) saturate(1.45);
@@ -1607,27 +1637,109 @@ body {
 }
 
 /* ---- Баннеры на главной ---- */
-/* Premium: медленный проблеск по стеклу */
-.premium-banner {
+/* Premium — последняя карточка главной.
+   Анимация: не бегущий блик (читался как «загрузка»), а медленное дыхание
+   ауры вокруг звезды + мягкий подъём карточки при появлении. Один цикл 9 с,
+   амплитуда маленькая — фон не мигает и не отвлекает от чтения. */
+.premium-card {
   position: relative; overflow: hidden;
-  border-color: var(--line-strong);
+  margin-top: 14px; padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
   background:
-    radial-gradient(90% 130% at 12% 50%, var(--halo), transparent 60%),
+    radial-gradient(120% 130% at 0% 0%, var(--tint), transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(0, 0, 0, 0.18)),
     var(--panel);
+  -webkit-backdrop-filter: blur(var(--blur, 14px)) saturate(1.45);
+  backdrop-filter: blur(var(--blur, 14px)) saturate(1.45);
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: pcRise 0.6s cubic-bezier(0.22, 0.68, 0.35, 1) both;
 }
-.premium-banner .pb-star { text-shadow: 0 0 14px var(--glow); }
-.premium-banner::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.07) 46%, transparent 60%);
-  transform: translateX(-130%);
-  animation: pbShimmer 5s ease-in-out 1.4s infinite;
+@keyframes pcRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
 }
-@keyframes pbShimmer {
-  0% { transform: translateX(-130%); }
-  55%, 100% { transform: translateX(130%); }
+/* Аура: медленно «дышит», в такт с искрой в шапке. */
+.premium-card::before {
+  content: ""; position: absolute; pointer-events: none;
+  width: 240px; height: 240px; right: -90px; top: -120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow), transparent 68%);
+  opacity: 0.5;
+  animation: pcAura 9s ease-in-out infinite;
+}
+@keyframes pcAura {
+  0%, 100% { opacity: 0.34; transform: scale(0.94); }
+  50%      { opacity: 0.62; transform: scale(1.06); }
+}
+.pc-head {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; gap: 10px;
+}
+.pc-mark {
+  flex: none; font-size: 18px; line-height: 1; color: var(--gold);
+  text-shadow: 0 0 10px var(--glow);
+  animation: pcTwinkle 4.5s ease-in-out infinite;
+}
+@keyframes pcTwinkle {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.12); }
+}
+.pc-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pc-eyebrow {
+  font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--ink-sub);
+}
+.pc-title {
+  font-family: var(--font-display); font-size: 19px; font-weight: 600;
+  color: var(--gold); line-height: 1.15;
+}
+.premium-badge {
+  flex: none; font-size: 9.5px; font-weight: 800; letter-spacing: 0.09em; line-height: 1;
+  padding: 5px 9px; border-radius: 999px;
+  color: var(--ink-sub);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--line);
+}
+.premium-badge.is-premium {
+  color: var(--cta-ink, #14100a);
+  background: linear-gradient(135deg, var(--gold-hi, var(--gold)), var(--gold));
+  border-color: transparent;
+  box-shadow: 0 0 12px var(--glow);
+}
+.pc-sub {
+  position: relative; z-index: 1;
+  margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--ink-sub);
+}
+.pc-until {
+  position: relative; z-index: 1;
+  margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--gold);
+}
+.pc-btn {
+  position: relative; z-index: 1;
+  width: 100%; margin-top: 14px; min-height: 46px;
+  border: 1px solid var(--line-strong); border-radius: 999px; cursor: pointer;
+  background: linear-gradient(135deg, var(--accent), var(--gold-deep));
+  color: #fff; font-family: var(--font-ui); font-size: 14.5px; font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease, filter 0.2s ease;
+}
+.pc-btn:active { transform: scale(0.985); filter: brightness(1.06); }
+.pc-btn.is-active {
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--gold);
+  border-color: var(--line);
+  box-shadow: none;
+  cursor: default;
+}
+.pc-foot {
+  position: relative; z-index: 1;
+  margin-top: 10px; font-size: 11px; line-height: 1.5; color: var(--ink-sub);
+  opacity: 0.85;
 }
 @media (prefers-reduced-motion: reduce) {
-  .premium-banner::after { animation: none; opacity: 0; }
+  .premium-card, .premium-card::before, .pc-mark { animation: none; }
 }
 /* Моя неделя — лунная вуаль слева */
 .week-banner {
@@ -1804,12 +1916,7 @@ body {
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 
-/*  44px — не красота, а размер подушечки пальца. Вид не меняем,
-    растит только зона попадания. */
-.back-link {
-  display: inline-flex; align-items: center;
-  min-height: 44px; padding: 6px 2px;
-}
+/*  44px — не красота, а размер подушечки пальца. */
 .btn-mini {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 44px;
