@@ -57,7 +57,9 @@
   // ---- State ----
   var state = {
     me: null, features: null, catalog: [], catalogLabels: {},
-    current: null, chat: null, coins: null
+    current: null, chat: null, coins: null,
+    // Прайс из /api/me: {spread_one: {price_stars, price_coins}, ...}
+    prices: null
   };
 
   // ---- DOM helpers ----
@@ -232,6 +234,7 @@
     else if (name === "collection") loadCollection();
     else if (name === "readers") loadReaders();
     else if (name === "quests") loadQuests();
+    else if (name === "coins-help") renderCoinsHelp();
     else if (name === "admin") loadAdminStats();
     else if (name === "home") loadMe();
   }
@@ -257,9 +260,11 @@
     $all("[data-chip]").forEach(function (chip) {
       var action = chip.getAttribute("data-chip");
       if (!action || !limits[action]) return;
-      var rem = limits[action].remaining;
-      chip.textContent = limits[action].unlimited ? "∞" : fmtRemaining(rem);
-      chip.classList.toggle("empty", !limits[action].unlimited && rem === 0);
+      var lim = limits[action];
+      // Бонусы (отметки/сюрприз) — тоже доступные расклады сверх лимита.
+      var rem = (lim.remaining || 0) + (lim.bonuses || 0);
+      chip.textContent = lim.unlimited ? "∞" : fmtRemaining(rem);
+      chip.classList.toggle("empty", !lim.unlimited && rem === 0);
     });
     // Hero «Карта дня»: когда лимит на сегодня исчерпан — приглушаем CTA,
     // но баннер остаётся (карту можно докупить зёрнами/звёздами из шторки).
@@ -274,6 +279,63 @@
     return state.catalogLabels[type] || LABELS[type] || type;
   }
 
+  // ---- Цена расклада: единый формат для карточек и шторки ----
+  // Сервер — единственный источник цен (state.prices из /api/me и поля
+  // price_stars/price_coins в /api/spreads). Фронт ничего не считает сам:
+  // он только выбирает, что показать.
+  function priceOf(key) {
+    var cat = (state.catalog || []).filter(function (s) { return s.key === key; })[0];
+    var action = cat ? cat.action : null;
+    var p = action && state.prices ? state.prices[action] : null;
+    if (p) return p;
+    return cat ? { price_stars: cat.price_stars, price_coins: cat.price_coins } : null;
+  }
+
+  function freeLeftOf(key) {
+    var cat = (state.catalog || []).filter(function (s) { return s.key === key; })[0];
+    if (!cat || !state.me || !state.me.limits) return null;
+    var lim = state.me.limits[cat.action];
+    if (!lim) return null;
+    if (lim.unlimited) return Infinity;
+    return (lim.remaining || 0);
+  }
+
+  function coinsBalance() {
+    return (state.coins && state.coins.balance) || 0;
+  }
+
+  function fmtCoins(n) { return "🌾 " + n; }
+  function fmtStars(n) { return "⭐ " + n; }
+
+  // Подпись цены для второй строки кнопки: «бесплатно» / «за 25 🌾» / «за 5 ⭐».
+  function drawPriceLabel(key) {
+    var free = freeLeftOf(key);
+    if (free === Infinity || (free !== null && free > 0)) return "бесплатно";
+    var p = priceOf(key);
+    if (!p) return "";
+    if (state.coins && state.coins.active && p.price_coins > 0 && coinsBalance() >= p.price_coins) {
+      return "за " + p.price_coins + " 🌾";
+    }
+    return "за " + (p.price_stars || 0) + " ⭐";
+  }
+
+  // Бейдж на карточке каталога: «Бесплатно» или «🌾 25 · ⭐ 5».
+  function spreadPriceBadge(key) {
+    var free = freeLeftOf(key);
+    var box = el("div", "spread-price");
+    if (free === Infinity || (free !== null && free > 0)) {
+      box.appendChild(el("span", "sp-free", "Бесплатно"));
+      return box;
+    }
+    var p = priceOf(key);
+    if (!p) return null;
+    if (state.coins && state.coins.active && p.price_coins > 0) {
+      box.appendChild(el("b", null, fmtCoins(p.price_coins)));
+    }
+    box.appendChild(el("span", null, fmtStars(p.price_stars || 0)));
+    return box;
+  }
+
   // ---- /api/me ----
   function loadMe() {
     // keep: профиль нужен всем экранам — не обрываем его при навигации, но
@@ -283,6 +345,7 @@
       if (seq !== navSeq) return;
       state.me = me;
       state.features = me.features;
+      state.prices = me.prices || null;
       state.backs = me.backs || null;
       state.backUrl = (me.backs && me.backs.url) ? me.backs.url : null;
       if (state.backUrl) preloadImage(API + state.backUrl);
@@ -636,13 +699,21 @@
   }
 
   function updateStars(limits) {
-    if (!limits) { $("#stars").textContent = ""; return; }
+    // При включённой валюте шапку занимает 🌾-пилюля, а остаток бесплатных
+    // раскладов уходит на карточки каталога (бейдж «Бесплатно»/остаток).
+    // Иначе в шапке рядом стояли две конкурирующие цифры.
+    var slot = $("#stars");
+    if (!slot) return;
+    var coinsOn = !!(state.coins && state.coins.active);
+    if (coinsOn) { slot.textContent = ""; slot.hidden = true; return; }
+    slot.hidden = false;
+    if (!limits) { slot.textContent = ""; return; }
     var total = 0, unlimited = false;
     Object.keys(limits).forEach(function (k) {
       if (limits[k].unlimited) unlimited = true;
       else total += Math.max(0, limits[k].remaining);
     });
-    $("#stars").textContent = unlimited ? "∞ раскладов" : (total + " раскл.");
+    slot.textContent = unlimited ? "∞ раскладов" : (total + " раскл.");
   }
 
   function loadDeckPill() {
@@ -936,6 +1007,9 @@
     body.appendChild(el("div", "spread-name", meta ? meta.name : shortName(s)));
     body.appendChild(el("div", "spread-desc", meta ? spreadSub(s) : (s.label + " · " + s.n + cardWord(s.n))));
     btn.appendChild(body);
+    // Цена видна ДО клика: «Бесплатно» или «🌾 25 / ⭐ 5».
+    var badge = spreadPriceBadge(s.key);
+    if (badge) btn.appendChild(badge);
     var chip = el("div", "sc-chip", "…");
     chip.setAttribute("data-chip", s.action);
     btn.appendChild(chip);
@@ -1012,14 +1086,64 @@
 
   // ---- Вопрос перед раскладом (по желанию, для любого расклада/карты дня) ----
   var pendingSpread = null;
+
+  // Если бесплатного остатка нет — показываем внутри шторки явный выбор:
+  // платить зёрнами (если хватает) или звёздами. Молчаливого автосписания
+  // больше нет: раньше 429 сам списывал зёрна без подтверждения.
+  function renderQuestionSheetPrice(type) {
+    var go = $("#q-sheet-go");
+    var priceEl = $("#q-sheet-price");
+    var starsBtn = $("#q-sheet-stars");
+    var note = $("#q-sheet-note");
+    if (!go || !priceEl || !starsBtn || !note) return;
+
+    var free = freeLeftOf(type);
+    var isFree = (free === Infinity) || (free !== null && free > 0);
+    var p = priceOf(type);
+
+    starsBtn.hidden = true;
+    note.hidden = true;
+    note.textContent = "";
+
+    if (isFree) {
+      priceEl.textContent = "бесплатно";
+      go.disabled = false;
+      return;
+    }
+    if (!p) {
+      priceEl.textContent = "";
+      return;
+    }
+    var coinsOn = !!(state.coins && state.coins.active);
+    var bal = coinsBalance();
+    var canCoins = coinsOn && p.price_coins > 0 && bal >= p.price_coins;
+
+    if (canCoins) {
+      // Основная кнопка — зёрна. Звёзды остаются аккуратной ссылкой ниже.
+      priceEl.textContent = "за " + p.price_coins + " 🌾 · баланс " + bal + " 🌾";
+      go.disabled = false;
+      starsBtn.hidden = false;
+      starsBtn.textContent = "или оплатить " + (p.price_stars || 0) + " ⭐";
+    } else {
+      priceEl.textContent = "за " + (p.price_stars || 0) + " ⭐";
+      go.disabled = false;
+      if (coinsOn && p.price_coins > 0) {
+        note.hidden = false;
+        note.textContent = "не хватает " + Math.max(0, p.price_coins - bal) + " 🌾";
+      }
+    }
+  }
+
   function openQuestionSheet(type) {
     pendingSpread = type;
     var s = null;
     for (var i = 0; i < (state.catalog || []).length; i++) {
       if (state.catalog[i].key === type) { s = state.catalog[i]; break; }
     }
-    var title = $("#q-sheet-title"); if (title) title.textContent = s ? shortName(s) : "Расклад";
+    var title = $("#q-sheet-title");
+    if (title) title.textContent = s ? shortName(s) : "Расклад";
     var inp = $("#q-sheet-input"); if (inp) inp.value = "";
+    renderQuestionSheetPrice(type);
     $("#q-sheet").hidden = false;
     haptic("light");
     setTimeout(function () { try { inp && inp.focus(); } catch (e) {} }, 60);
@@ -1032,8 +1156,31 @@
     var t = pendingSpread;
     var inp = $("#q-sheet-input");
     var q = inp ? (inp.value || "").trim() || null : null;
+    var t2 = t;
     closeQuestionSheet();
-    if (t) drawSpread(t, q);
+    if (!t2) return;
+    var free = freeLeftOf(t2);
+    var isFree = (free === Infinity) || (free !== null && free > 0);
+    var p = priceOf(t2);
+    var coinsOn = !!(state.coins && state.coins.active);
+    if (!isFree && p && coinsOn && p.price_coins > 0 && coinsBalance() >= p.price_coins) {
+      // Покупка за зёрна — ТОЛЬКО после явного нажатия основной кнопки.
+      payWithCoins(actionFor(t2), function () { drawSpread(t2, q); });
+      return;
+    }
+    drawSpread(t2, q);
+  }
+  function actionFor(key) {
+    var cat = (state.catalog || []).filter(function (s) { return s.key === key; })[0];
+    return cat ? cat.action : null;
+  }
+  function confirmQuestionSheetStars() {
+    var t = pendingSpread;
+    if (!t) return;
+    var p = priceOf(t);
+    closeQuestionSheet();
+    if (!p) return;
+    startPurchase("extra:" + actionFor(t), function () { drawSpread(t, null); });
   }
 
   // ---- DRAW (шаг 1: карты рубашкой вверх) ----
@@ -1063,17 +1210,15 @@
       .catch(function (err) {
         overlay(false);
         if (err.status === 429) {
+          // Никакого молчаливого списания: оплата выбирается в шторке ДО
+          // запроса. Сюда попадаем, только если лимит кончился между открытием
+          // шторки и нажатием — возвращаем человека к выбору оплаты.
           haptic("error");
           var dd = err.detail || {};
-          if (offerLimitOptions(dd, function () { drawSpread(type, question); })) {
-            // оплачено зёрнами — перерисовка внутри payWithCoins
-          } else if (dd.product) {
-            toast("Лимит исчерпан. Докупить расклад за ⭐ " + (dd.price_stars || "") + "?");
-            offerPurchase(dd, function () { drawSpread(type, question); });
-          } else {
-            toast("Лимит на сегодня исчерпан. Сброс в 00:00 UTC.");
-            if (state.me) loadMe();
-          }
+          if (state.me) loadMe();
+          openQuestionSheet(type);
+          if (dd.product) toast("Лимит исчерпан — выбери оплату выше.");
+          else toast("Лимит на сегодня исчерпан. Сброс в 00:00 UTC.");
         } else if (err.status === 403) {
           toast("Этот расклад сейчас недоступен.");
         } else handleError(err);
@@ -2227,6 +2372,9 @@
     $("#manual-q").value = "";
     $("#manual-spreads").hidden = true;
     $("#manual-build").hidden = false;
+    // Цена ручного расклада — тот же единый формат, что у шторки.
+    var mp = $("#manual-price");
+    if (mp) mp.textContent = drawPriceLabel(key);
     renderManualSlots();
   }
 
@@ -2354,12 +2502,12 @@
       .catch(function (err) {
         overlay(false);
         if (err.status === 429) {
+          // Ручной режим не должен молча списывать зёрна: показываем честный
+          // лимит, а оплату человек подтверждает сам через шторку покупки.
           haptic("error");
           var dd = err.detail || {};
-          if (offerLimitOptions(dd, function () { submitManual(); })) {
-            // оплачено зёрнами
-          } else if (dd.product) {
-            toast("Лимит исчерпан. Докупить за ⭐ " + (dd.price_stars || "") + "?");
+          if (dd.product) {
+            toast("Лимит исчерпан. Оплатить расклад за ⭐ " + (dd.price_stars || "") + "?");
             offerPurchase(dd, function () { submitManual(); });
           } else {
             toast("Лимит на сегодня исчерпан. Сброс в 00:00 UTC.");
@@ -2538,24 +2686,64 @@
     state.coins = coins || null;
     var pill = $("#coins-pill");
     var qb = $("#quests-banner");
-    // Тропа Гуся — часть витрины главной и видна всегда. Раньше баннер
-    // скрывался вместе с балансом, и вход в задания пропадал целиком,
-    // хотя зёрна всё равно начисляются (например, за карту дня и календарь).
-    var on = !!(coins && coins.quests_active);
-    if (pill) pill.hidden = !on || !coins;
-    if (qb) qb.hidden = false;
+    // Валюта и задания — РАЗНЫЕ флаги. Пилюля и баннер видны при
+    // COINS_ACTIVE=1, даже если Тропа Гуся закрыта: баланс и оплата
+    // зёрнами должны работать всегда.
+    var coinsOn = !!(coins && coins.active);
+    var questsOn = !!(coins && coins.quests_active);
+    if (pill) pill.hidden = !coinsOn || !coins;
+    if (qb) qb.hidden = !coinsOn;
+    // Куда ведёт тап: задания открыты — туда, закрыты — в справку о зёрнах.
+    if (qb) qb.setAttribute("data-nav", questsOn ? "quests" : "coins-help");
+    if (pill) pill.setAttribute("data-nav", questsOn ? "quests" : "coins-help");
     if (coins) {
-      // Подпись держим честной и без «заданий»: на старте зёрна даёт
-      // календарь и карта дня, даже когда задания ещё закрыты.
       $("#coins-balance").textContent = String(coins.balance || 0);
       var sub = $("#quests-banner-sub");
       if (sub) {
         var bal = coins.balance || 0;
-        sub.textContent = bal > 0
-          ? "У тебя " + bal + " " + (coinWord(bal, coins.forms) || "зёрен") + " · зёрнами можно оплатить расклад"
-          : (on ? "Выполняй задания — получай зёрна" : "Зёрна за карту дня, календарь и задания");
+        if (bal > 0) {
+          sub.textContent = "У тебя " + bal + " " + (coinWord(bal, coins.forms) || "зёрен") + " · ими можно оплатить расклад";
+        } else if (questsOn) {
+          sub.textContent = "Выполняй задания — получай зёрна";
+        } else {
+          // Честно: за утреннюю карту зёрен нет, только за фидбэк и календарь.
+          sub.textContent = "Зёрна за вечерний фидбэк и календарь наград";
+        }
       }
     }
+  }
+
+  // ---- Справка о зёрнах (когда «Тропа Гуся» закрыта) ----
+  // Тап по 🌾 не должен вести в пустую заглушку: показываем баланс,
+  // откуда берутся зёрна и прайс раскладов. Никакого курса «5 🌾 = 1 ⭐»:
+  // в интерфейсе это две независимые шкалы.
+  var PRICE_TITLES = {
+    spread_one: "Одна карта",
+    spread_three: "Три карты",
+    spread_cross4: "Крест (4)",
+    spread_cross5: "Крест (5)"
+  };
+
+  function fillPriceChips(container, pricesMap) {
+    if (!container) return;
+    container.innerHTML = "";
+    var p = pricesMap || {};
+    Object.keys(PRICE_TITLES).forEach(function (k) {
+      if (!p[k]) return;
+      var chip = el("div", "qprice");
+      chip.appendChild(el("span", "qprice-name", PRICE_TITLES[k]));
+      chip.appendChild(el("span", "qprice-cost", "🌾 " + p[k]));
+      container.appendChild(chip);
+    });
+  }
+
+  function renderCoinsHelp() {
+    var coins = state.coins || (state.me && state.me.coins) || {};
+    var forms = coins.forms || {};
+    var bal = coins.balance || 0;
+    var balEl = $("#coins-help-balance"); if (balEl) balEl.textContent = String(bal);
+    var wordEl = $("#coins-help-word"); if (wordEl) wordEl.textContent = coinWord(bal, forms) || "зёрен";
+    fillPriceChips($("#coins-help-prices"), coins.prices || {});
   }
 
   // ---- Тропа Гуся (quests) ----
@@ -2582,16 +2770,7 @@
 
     var prices = $("#quests-prices");
     if (prices) {
-      prices.innerHTML = "";
-      var titles = { spread_one: "Одна карта", spread_three: "Три карты", spread_cross4: "Крест (4)", spread_cross5: "Крест (5)" };
-      var p = coins.prices || {};
-      Object.keys(titles).forEach(function (k) {
-        if (!p[k]) return;
-        var chip = el("div", "qprice");
-        chip.appendChild(el("span", "qprice-name", titles[k]));
-        chip.appendChild(el("span", "qprice-cost", "🌾 " + p[k]));
-        prices.appendChild(chip);
-      });
+      fillPriceChips(prices, coins.prices || {});
     }
 
     var list = $("#quests-list");
@@ -2750,18 +2929,8 @@
     });
   }
 
-  // Если зёрен хватает — сразу предлагаем оплату зёрнами (возвращает true).
-  function offerLimitOptions(detail, onDraw) {
-    var coins = state.coins || {};
-    var price = detail.coin_price || 0;
-    var have = coins.balance || 0;
-    if (coins.quests_active && price > 0 && have >= price) {
-      toast("Лимит исчерпан. Оплачиваю за 🌾 " + price);
-      payWithCoins(detail.action, onDraw);
-      return true;
-    }
-    return false;
-  }
+  // Автосписание зёрен при 429 УБРАНО намеренно: валюта не должна уходить
+  // без явного подтверждения. Оплату человек выбирает в шторке вопроса.
 
   // ---- Админ: общая статистика ----
   function loadAdminStats() {
@@ -2877,6 +3046,8 @@
     // Лист-шторка вопроса перед раскладом
     var qsGo = $("#q-sheet-go");
     if (qsGo) qsGo.addEventListener("click", confirmQuestionSheet);
+    var qsStars = $("#q-sheet-stars");
+    if (qsStars) qsStars.addEventListener("click", confirmQuestionSheetStars);
     var qsClose = $("#q-sheet-close");
     if (qsClose) qsClose.addEventListener("click", closeQuestionSheet);
     var qsBg = $("#q-sheet");

@@ -511,6 +511,38 @@ body {
 .spread-chat-btn { margin-top: 12px; }
 .card-chat-hint { text-align: center; color: var(--ink-sub); font-size: 12.5px; margin-top: 14px; }
 
+/* ---- Единый CTA «Разложить» ──
+   Подпись строго по центру, цена — мелкой второй строкой ВНУТРИ кнопки.
+   Раньше цена клеилась в одну строку через «·» и ломала вёрстку на узких
+   экранах; теперь это два независимых слоя. */
+.btn-draw {
+  flex-direction: column; gap: 2px; justify-content: center;
+  padding: 12px 16px; text-align: center;
+}
+.btn-draw .bp-label-center { flex: none; width: 100%; text-align: center; }
+.btn-draw .bp-sub {
+  font-size: 12px; font-weight: 600; opacity: 0.92; text-align: center;
+  letter-spacing: 0.1px;
+}
+.btn-draw .bp-sub:empty { display: none; }
+.q-sheet-alt {
+  width: 100%; margin-top: 8px; background: none; border: none; cursor: pointer;
+  color: var(--ink-sub); font-family: var(--font-ui); font-size: 13px;
+  text-decoration: underline; text-underline-offset: 2px; padding: 6px;
+}
+.q-sheet-alt[hidden] { display: none; }
+.q-sheet-note {
+  margin-top: 6px; text-align: center; font-size: 12px; color: var(--ink-sub);
+}
+.q-sheet-note[hidden] { display: none; }
+
+/* Бейдж цены на карточке расклада в каталоге. */
+.spread-price {
+  flex: none; display: flex; flex-direction: column; align-items: flex-end;
+  gap: 2px; font-size: 11px; color: var(--ink-sub); line-height: 1.25;
+}
+.spread-price b { color: var(--gold); font-size: 12px; font-weight: 700; }
+.spread-price .sp-free { color: var(--gold); font-weight: 700; font-size: 12px; }
 /* ---- Card dialogue ---- */
 #screen-chat.active { display: flex; flex-direction: column; min-height: calc(100dvh - var(--tab-h) - 30px); }
 .chat-header { display: flex; align-items: center; gap: 12px; padding: 6px 0 12px; border-bottom: 1px solid var(--panel-border); }

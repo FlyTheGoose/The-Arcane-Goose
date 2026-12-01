@@ -27,7 +27,7 @@
         <span class="brand-name">Таро</span>
       </div>
       <div class="topbar-right">
-        <button id="coins-pill" class="coins-pill" data-nav="quests" title="Зёрна" hidden>
+        <button id="coins-pill" class="coins-pill" data-nav="coins-help" title="Зёрна" hidden>
           <span class="coins-emoji">🌾</span><span id="coins-balance" class="coins-balance">0</span>
         </button>
         <span id="admin-badge" class="admin-badge" data-nav="admin" hidden>ADMIN</span>
@@ -126,12 +126,14 @@
         </div>
 
         <!-- Тропа Гуся — задания за зёрна. Идёт сразу под «Моей неделей»
-             и «Колодой»: сначала витрины, потом путь, потом подписка. -->
+             и «Колодой»: сначала витрины, потом путь, потом подписка.
+             При QUESTS_ACTIVE=0 баннер ведёт в справку о зёрнах, а не в
+             пустую заглушку: валюту отключать нельзя вместе с заданиями. -->
         <button id="quests-banner" class="quests-banner" data-nav="quests">
           <div class="qb-ico">🌾</div>
           <div class="qb-text">
             <div class="qb-title">Тропа Гуся</div>
-            <div id="quests-banner-sub" class="qb-sub">Выполняй задания — получай зёрна</div>
+            <div id="quests-banner-sub" class="qb-sub">Зёрна за календарь и вечерний фидбэк</div>
           </div>
           <span class="qb-chevron">›</span>
         </button>
@@ -212,8 +214,9 @@
               placeholder="Вопрос — по желанию, можно пропустить"></textarea>
           </div>
           <div id="manual-slots" class="manual-slots"></div>
-          <button id="manual-submit" class="btn-premium" disabled>
-            <span class="bp-ico">🔮</span><span class="bp-label">Разложить</span>
+          <button id="manual-submit" class="btn-premium btn-draw" disabled>
+            <span class="bp-label bp-label-center">Разложить</span>
+            <span id="manual-price" class="bp-sub"></span>
           </button>
         </div>
       </section>
@@ -312,9 +315,28 @@
           <span id="quests-balance" class="qch-balance">0</span>
           <span id="quests-balance-word" class="qch-label">зёрен</span>
         </div>
-        <p class="screen-sub">Выполняй задания и копи зёрна. Зёрнами можно оплатить трактовку — от карты дня до крестов.</p>
+        <p class="screen-sub">Зёрна начисляются за вечерний фидбэк и награды календаря. Ими можно оплатить расклад — от одной карты до креста.</p>
         <div id="quests-prices" class="quests-prices"></div>
         <div id="quests-list" class="quests-list"><div class="empty-note">Загружаю задания…</div></div>
+      </section>
+
+      <!-- ================= COINS HELP (когда задания закрыты) ================= -->
+      <!-- Тап по 🌾 при QUESTS_ACTIVE=0 ведёт сюда, а не в пустую «Тропу»:
+           объясняем, откуда зёрна и сколько стоит каждый расклад. -->
+      <section id="screen-coins-help" class="screen">
+        <button class="back-link" data-nav="home"><span class="back-arrow" aria-hidden="true">‹</span><span class="back-label" data-i18n="ui.back">Назад</span></button>
+        <h1 class="screen-title">🌾 Зёрна</h1>
+        <div class="quests-coins-head">
+          <span class="qch-emoji">🌾</span>
+          <span id="coins-help-balance" class="qch-balance">0</span>
+          <span id="coins-help-word" class="qch-label">зёрен</span>
+        </div>
+        <p class="screen-sub">Зёрна — внутренняя валюта. Их нельзя купить, только заработать: вечерний фидбэк, календарь наград, вехи за дни с картой.</p>
+        <div class="set-hint">Задания «Тропы Гуся» скоро откроются 🌱</div>
+        <div id="coins-help-prices" class="quests-prices"></div>
+        <button class="btn-premium" data-nav="home" type="button">
+          <span class="bp-ico">🔮</span><span class="bp-label">К раскладам</span>
+        </button>
       </section>
 
       <!-- ================= ADMIN STATS ================= -->
@@ -405,7 +427,14 @@
         </div>
         <div class="q-sheet-sub">Задай вопрос (по желанию) — трактовка его учтёт. Или просто разложи.</div>
         <textarea id="q-sheet-input" class="q-sheet-input" rows="2" maxlength="240" placeholder="О чём спросить карты?"></textarea>
-        <button id="q-sheet-go" class="btn-premium"><span class="bp-label">Разложить</span></button>
+        <!-- Одна кнопка, но два слоя: подпись строго по центру, а цена —
+             отдельной мелкой второй строкой. Никакой склейки через точку. -->
+        <button id="q-sheet-go" class="btn-premium btn-draw">
+          <span class="bp-label bp-label-center">Разложить</span>
+          <span id="q-sheet-price" class="bp-sub"></span>
+        </button>
+        <button id="q-sheet-stars" class="q-sheet-alt" type="button" hidden></button>
+        <div id="q-sheet-note" class="q-sheet-note" hidden></div>
       </div>
     </div>
 
