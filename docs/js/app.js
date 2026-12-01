@@ -568,8 +568,9 @@
     var card = $("#premium-card");
     // Карточка живёт на главной последней и показывается всем, у кого включена
     // монетизация: бесплатному — как оффер, подписчику — как статус. Админу
-    // оффер не нужен: у него и так всё открыто.
-    var show = active && !me.is_admin;
+    // оффер не нужен, если у него не выключены админские поблажки (тестовый
+    // режим оплаты: ADMIN_TEST_PAYMENTS).
+    var show = active && !me.admin_bypass;
     if (card) card.hidden = !show;
     if (!show) return;
 
@@ -774,8 +775,8 @@
   // карта, часы, компас, зеркало, спираль, узел.
   var SVG_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   var ICON_CARD = SVG_OPEN
-    + '<path d="M8 3.5h5.5L18 8v10.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/>'
-    + '<path d="M13.5 3.5V8H18"/></svg>';
+    + '<rect x="5.5" y="3.2" width="13" height="17.6" rx="2"/>'
+    + '<path d="M12 7.4l1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 13.4l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z"/></svg>';
   var ICON_HOURGLASS = SVG_OPEN
     + '<path d="M6.5 3.5h11M6.5 20.5h11"/>'
     + '<path d="M8 3.5v2.4c0 2.5 4 3.4 4 6.1s-4 3.6-4 6.1v2.4M16 3.5v2.4c0 2.5-4 3.4-4 6.1s4 3.6 4 6.1v2.4"/></svg>';
@@ -1379,7 +1380,7 @@
     }
   }
 
-  // ---- Deep-dive (расширенная трактовка, старшая модель) ----
+  // ---- Deep-dive (расширенная трактовка, глубокий разбор) ----
   function showDeepBtn(cur) {
     $("#deep-wrap").hidden = false;
     var price = $("#deep-price");
@@ -1423,6 +1424,33 @@
   }
 
   // ---- Card dialogue ----
+  // Аватар в шапке диалога: лицо карты из ТОЙ колоды, которую выбрал
+  // пользователь (сервер уже отдал card.image с нужным deck_id и rev).
+  // Пока картинка грузится/если её нет — эмодзи карты (для «всего расклада» — 🔮).
+  function setChatCardAvatar(card, whole) {
+    var img = $("#chat-card-img");
+    var glyph = $("#chat-card-glyph");
+    if (!img || !glyph) return;
+    var src = (!whole && card && card.image)
+      ? (API + card.image + (card.image.indexOf("?") >= 0 ? "&ol=0" : "?ol=0"))
+      : "";
+    glyph.textContent = whole ? "🔮" : ((card && card.emoji) || "🃏");
+    img.alt = whole ? "" : ((card && card.name) || "");
+    if (!src) {
+      img.hidden = true;
+      img.removeAttribute("src");
+      glyph.hidden = false;
+      return;
+    }
+    // До загрузки виден эмодзи, а не «битая» картинка.
+    img.hidden = true;
+    glyph.hidden = false;
+    img.onload = function () { img.hidden = false; glyph.hidden = true; };
+    img.onerror = function () { img.hidden = true; glyph.hidden = false; };
+    img.src = src;
+    if (img.complete && img.naturalWidth) { img.hidden = false; glyph.hidden = true; }
+  }
+
   function openSpreadChat() {
     var cur = state.current;
     if (!cur) return;
@@ -1433,7 +1461,7 @@
     var whole = !card; // диалог обо всём раскладе
     var cid = whole ? "spread" : card.id;
     state.chat = { spreadId: spreadId, card: card };
-    $("#chat-card-emoji").textContent = whole ? "🔮" : (card.emoji || "🃏");
+    setChatCardAvatar(card, whole);
     $("#chat-card-name").textContent = whole ? "Весь расклад" : (card.name || "Карта");
     var orient = whole
       ? (state.current ? (state.current.label || "Расклад") : "Расклад")
@@ -1468,7 +1496,7 @@
   }
 
   function updateTurns(turns, max) {
-    if (state.me && state.me.is_admin) { $("#chat-turns").textContent = "админ · без лимита"; return; }
+    if (state.me && state.me.admin_bypass) { $("#chat-turns").textContent = "админ · без лимита"; return; }
     if (turns == null || max == null) { $("#chat-turns").textContent = ""; return; }
     $("#chat-turns").textContent = "Сообщений: " + turns + " / " + max;
     $("#chat-input").disabled = turns >= max;

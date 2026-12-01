@@ -180,7 +180,7 @@
           <div id="interp" class="interp-text"></div>
         </div>
 
-        <!-- Расширенная трактовка (старшая модель) — для тройки/крестов. -->
+        <!-- Расширенная трактовка (глубокий разбор) — для тройки/крестов. -->
         <div id="deep-wrap" class="deep-block" hidden>
           <button id="deep-btn" class="btn-premium">
             <span class="bp-ico">🌌</span><span class="bp-label">Расширенная трактовка</span>
@@ -189,7 +189,7 @@
         </div>
         <div id="deep-text" class="deep-text" hidden></div>
 
-        <!-- Диалог обо всём раскладе (старшая модель) — для тройки/крестов. -->
+        <!-- Диалог обо всём раскладе (глубокий разбор) — для тройки/крестов. -->
         <button id="spread-chat-btn" class="btn-premium spread-chat-btn" hidden>
           <span class="bp-ico">💬</span><span class="bp-label">Обсудить расклад</span>
         </button>
@@ -240,7 +240,10 @@
       <section id="screen-chat" class="screen">
         <button class="back-link" id="chat-back"><span class="back-arrow" aria-hidden="true">‹</span><span class="back-label" data-i18n="ui.chat_back">К раскладу</span></button>
         <div class="chat-header">
-          <div id="chat-card-emoji" class="chat-card-emoji">🃏</div>
+          <div id="chat-card-emoji" class="chat-card-emoji">
+            <img id="chat-card-img" class="chat-card-img" alt="" hidden>
+            <span id="chat-card-glyph" class="chat-card-glyph">🃏</span>
+          </div>
           <div>
             <div id="chat-card-name" class="chat-card-name">Карта</div>
             <div id="chat-card-orient" class="chat-card-orient"></div>
