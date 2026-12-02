@@ -139,8 +139,14 @@
   }
 
   var toastTimer = null;
-  function toast(msg) {
+  // kind: "ok" (по умолчанию) | "warn" | "err". Раньше ВСЕ тосты были винно-
+  // красными (.toast на var(--accent)), поэтому даже «Оплата прошла ✨»
+  // выглядела как ошибка. Цвет выбираем по смыслу сообщения.
+  function toast(msg, kind) {
     var t = $("#toast");
+    if (!t) return;
+    t.classList.remove("ok", "warn", "err");
+    t.classList.add(kind || "ok");
     t.textContent = msg;
     t.hidden = false;
     // Сначала отменяем прежний таймер и обнуляем ссылку — и только потом
@@ -422,6 +428,7 @@
       applyLang(me.language);
       renderDayHero();
       renderRank(me.rank);
+      renderPendingSpread(me.pending_spread);
       $("#admin-badge").hidden = !me.is_admin;
       updateStars(me.limits);
       applyTextLimits(me);
@@ -561,7 +568,7 @@
     apiFetch("/api/pay/invoice", { method: "POST", body: { product: product } })
       .then(function (res) {
         overlay(false);
-        if (!res || !res.link) { toast("Не удалось создать счёт. Попробуй позже."); return; }
+        if (!res || !res.link) { toast("Не удалось создать счёт. Попробуй позже.", "err"); return; }
         if (TG && typeof TG.openInvoice === "function") {
           TG.openInvoice(res.link, function (status) {
             if (status === "paid") {
@@ -582,7 +589,7 @@
               }
               loadMe();
             } else if (status === "failed") {
-              haptic("error"); toast("Оплата не удалась.");
+              haptic("error"); toast("Оплата не удалась.", "err");
             } else if (status === "cancelled") {
               toast("Оплата отменена.");
             }
@@ -1304,6 +1311,46 @@
     return " карт";
   }
 
+  // ---- Неоткрытый расклад: плашка на главной ----
+  // Расклад оплачен и карты вытянуты, но человек ушёл до переворота. Раньше
+  // он «терялся»: в истории выглядел обычным, а трактовки не было.
+  function renderPendingSpread(p) {
+    var box = $("#pending-spread");
+    if (!box) return;
+    if (!p || !p.id) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    box.innerHTML = "";
+    var ico = el("span", "ps-ico", "🃏");
+    var main = el("span", "ps-main");
+    main.appendChild(el("span", "ps-label", "Есть неоткрытый расклад"));
+    main.appendChild(el("span", "ps-name",
+      (p.label || "Расклад") + " · " + (p.cards_count || 1) + " " + cardWord(p.cards_count || 1)));
+    var cta = el("span", "ps-cta", "Открыть");
+    box.appendChild(ico);
+    box.appendChild(main);
+    box.appendChild(cta);
+    box.onclick = function () {
+      haptic("light");
+      openPendingSpread(p.id);
+    };
+  }
+
+  function openPendingSpread(id) {
+    overlay(true, "Открываю расклад…");
+    apiFetch("/api/history/" + id).then(function (row) {
+      overlay(false);
+      state.current = {
+        id: row.id, type: row.type, label: labelFor(row.type),
+        question: row.question, cards: row.cards || [],
+        revealed: {}, done: !!row.interpreted, interpreting: false,
+        fromHistory: !row.interpreted,
+        interpretation: row.interpretation || ""
+      };
+      renderTable(state.current, { done: !!row.interpreted });
+      showScreen("table");
+    }).catch(function (err) { overlay(false); handleError(err); });
+  }
+
   // ---- Hero «Карта дня» ----
   // Рубашка в hero — ВИТРИНА: раз в день строго чередуется между двумя
   // рубашками Gothic Rose («Чёрная роза» / «Лунный ключ»). Осознанно БЕЗ
@@ -1511,8 +1558,8 @@
           var dd = err.detail || {};
           if (state.me) loadMe();
           openQuestionSheet(type);
-          if (dd.product) toast("Лимит исчерпан — выбери оплату выше.");
-          else toast("Лимит на сегодня исчерпан. Сброс в 00:00 UTC.");
+          if (dd.product) toast("Лимит исчерпан — выбери оплату выше.", "warn");
+          else toast("Лимит на сегодня исчерпан. Сброс в 00:00 UTC.", "warn");
         } else if (err.status === 403) {
           toast("Этот расклад сейчас недоступен.");
         } else handleError(err);
@@ -1576,9 +1623,36 @@
       $("#table-hint").hidden = true;
       showInterpretation(cur.interpretation || "");
       showChatHint(cur);
+    } else if (cur.fromHistory) {
+      // Купленный, но не открытый расклад: карты лежат рубашкой вверх, и
+      // человек может докрутить ритуал позже, а не смотреть пустой экран.
+      $("#table-hint").hidden = true;
+      renderPendingReveal(cur);
     } else {
       $("#table-hint").hidden = false;
     }
+  }
+
+  // Плашка «Открыть карты» для расклада, который вернули из истории/плашки.
+  function renderPendingReveal(cur) {
+    var wrap = $("#interp-wrap");
+    wrap.hidden = false;
+    var host = $("#interp");
+    host.innerHTML = "";
+    host.appendChild(el("div", "pending-reveal-hint",
+      "Карты уже вытянуты и ждут. Открой их — трактовка придёт сразу."));
+    var btn = el("button", "btn-premium btn-draw", "");
+    btn.appendChild(el("span", "bp-label bp-label-center", "Открыть карты"));
+    btn.addEventListener("click", function () {
+      haptic("medium");
+      cur.fromHistory = false;
+      cur.done = false;
+      cur.revealed = {};
+      renderTable(cur, {});
+      // Небольшая пауза, чтобы человек увидел карты до начала трактовки.
+      setTimeout(function () { maybeInterpret(); }, 900);
+    });
+    host.appendChild(btn);
   }
 
   function cardSlot(card, idx, cur, opts) {
@@ -1897,9 +1971,9 @@
   }
 
   function openChat(spreadId, card) {
-    var whole = !card; // диалог обо всём раскладе
+    var whole = !card; // обсуждение всего расклада
     var cid = whole ? "spread" : card.id;
-    state.chat = { spreadId: spreadId, card: card };
+    state.chat = { spreadId: spreadId, card: card, info: null, pendingText: null };
     setChatCardAvatar(card, whole);
     $("#chat-card-name").textContent = whole ? "Весь расклад" : (card.name || "Карта");
     var orient = whole
@@ -1913,8 +1987,10 @@
     $("#chat-input").disabled = false;
     $("#chat-send").disabled = false;
     showScreen("chat");
+    // Данные диалога приходят вместе с историей: тир, цена, доступ, остаток.
     apiFetch("/api/chat?spread_id=" + spreadId + "&card_id=" + encodeURIComponent(cid))
       .then(function (res) {
+        applyChatInfo(res.chat);
         (res.messages || []).forEach(function (m) { addBubble(m.role, m.content); });
         if (!(res.messages || []).length) {
           addBubble("card", whole
@@ -1922,8 +1998,96 @@
             : "Я — " + (card.name || "карта") + ". Спроси меня о том, что тебя волнует.");
         }
         updateTurns(res.turns, res.max_turns);
+        if (res.chat && !res.chat.unlocked) showChatPaywall(res.chat);
       })
       .catch(function (err) { handleError(err); });
+  }
+
+  // Заголовок экрана и подпись «за N ходов» — из серверного тира.
+  function applyChatInfo(info) {
+    if (!info || !state.chat) return;
+    state.chat.info = info;
+    var title = $("#chat-title");
+    if (title) title.textContent = info.title || "Диалог";
+  }
+
+  // Диалог не куплен: показываем выбор оплаты прямо в чате, без молчаливого
+  // 402 при первом сообщении.
+  function showChatPaywall(info) {
+    var log = $("#chat-log");
+    var box = el("div", "chat-paywall");
+    box.appendChild(el("div", "cp-title", info.title || "Диалог"));
+    box.appendChild(el("div", "cp-sub",
+      (info.max_turns || 10) + " вопросов к " +
+      (info.tier === "card" ? "этой карте" : "этому раскладу")));
+    var bal = coinsBalance();
+    var coinsOn = !!(state.coins && state.coins.active);
+    var canCoins = coinsOn && info.price_coins > 0 && bal >= info.price_coins;
+    var main = el("button", "btn-premium btn-draw cp-main");
+    main.appendChild(el("span", "bp-label bp-label-center", "Открыть диалог"));
+    main.appendChild(el("span", "bp-sub",
+      canCoins ? ("за " + info.price_coins + " 🌾 · баланс " + bal + " 🌾")
+               : ("за " + (info.price_stars || 0) + " ⭐")));
+    main.addEventListener("click", function () {
+      if (canCoins) {
+        openChatWithCoins(info);
+      } else {
+        startPurchase("chat:" + info.spread_id, function () {
+          loadMe();
+          closePaywallAndReload();
+        });
+      }
+    });
+    box.appendChild(main);
+    if (canCoins && info.price_stars > 0) {
+      var alt = el("button", "q-sheet-alt", "или оплатить " + info.price_stars + " ⭐");
+      alt.addEventListener("click", function () {
+        startPurchase("chat:" + info.spread_id, function () {
+          loadMe(); closePaywallAndReload();
+        });
+      });
+      box.appendChild(alt);
+    } else if (coinsOn && info.price_coins > 0) {
+      box.appendChild(el("div", "cp-note",
+        "не хватает " + Math.max(0, info.price_coins - bal) + " 🌾"));
+    }
+    log.appendChild(box);
+    log.scrollTop = log.scrollHeight;
+    $("#chat-input").disabled = true;
+    $("#chat-send").disabled = true;
+  }
+
+  function closePaywallAndReload() {
+    var c = state.chat;
+    if (!c) return;
+    var s = null;
+    for (var i = 0; i < (state.catalog || []).length; i++) {
+      var cat = state.catalog[i];
+      if (cat.key === (state.current && state.current.type)) s = cat;
+    }
+    openChat(c.spreadId, c.card);
+  }
+
+  function openChatWithCoins(info) {
+    overlay(true, "Открываю диалог…");
+    apiFetch("/api/chat/redeem", { method: "POST", body: { spread_id: info.spread_id } })
+      .then(function (res) {
+        overlay(false);
+        if (res.coins) renderCoins(res.coins);
+        haptic("success");
+        if (state.chat) {
+          if (res.chat) applyChatInfo(res.chat);
+          var pw = document.querySelector(".chat-paywall");
+          if (pw) pw.remove();
+        }
+        var c = state.chat;
+        if (c) openChat(c.spreadId, c.card);
+      })
+      .catch(function (err) {
+        overlay(false);
+        if (err && err.status === 402) toast("Не хватает зёрен 🌾", "warn");
+        else handleError(err);
+      });
   }
 
   function addBubble(role, text) {
@@ -1937,9 +2101,11 @@
   function updateTurns(turns, max) {
     if (state.me && state.me.admin_bypass) { $("#chat-turns").textContent = "админ · без лимита"; return; }
     if (turns == null || max == null) { $("#chat-turns").textContent = ""; return; }
-    $("#chat-turns").textContent = "Сообщений: " + turns + " / " + max;
-    $("#chat-input").disabled = turns >= max;
-    $("#chat-send").disabled = turns >= max;
+    var left = Math.max(0, max - turns);
+    $("#chat-turns").textContent = "Осталось вопросов: " + left + " из " + max;
+    var exhausted = left === 0;
+    $("#chat-input").disabled = exhausted;
+    $("#chat-send").disabled = exhausted;
   }
 
   function sendChat(ev) {
@@ -1975,12 +2141,21 @@
         if (turnsEl) turnsEl.textContent = "Лимит исчерпан";
         $("#chat-input").disabled = true;
         $("#chat-send").disabled = true;
-        toast("Достигнут лимит диалога по этому раскладу.");
+        toast("Достигнут лимит диалога по этому раскладу.", "warn");
       }
       else if (err.status === 402) {
         var d = err.detail || {};
-        toast("Диалог по раскладу за ⭐ " + (d.price_stars || "") + ".");
-        offerPurchase(d);
+        // 402 приходит и при гонке (страница устарела) — показываем ту же
+        // шторку выбора оплаты, что и до входа в чат.
+        var info = d.chat || {
+          spread_id: d.spread_id || (state.chat && state.chat.spreadId),
+          tier: d.tier || "spread",
+          title: d.title || "Обсуждение расклада",
+          price_stars: d.price_stars || 15,
+          price_coins: d.price_coins || 75,
+          max_turns: d.max_turns || 10,
+        };
+        showChatPaywall(info);
       }
       else handleError(err);
     });
@@ -2126,6 +2301,10 @@
         var top = el("div", "hist-top");
         top.appendChild(el("div", "hist-type", labelFor(h.type)));
         top.appendChild(el("div", "hist-date", fmtDate(h.created_at)));
+        if (h.interpreted === false) {
+          // Куплен, но карты не перевёрнуты — явная метка, а не пустой экран.
+          top.appendChild(el("span", "hist-pending", "Не открыт"));
+        }
         if (h.verdict) top.appendChild(el("span", "verdict-dot v-" + h.verdict, ""));
         item.appendChild(top);
         var names = (h.cards || []).map(function (c) { return (c.emoji || "") + c.name + (c.reversed ? " ⇅" : ""); }).join(" · ");
@@ -2143,10 +2322,12 @@
       state.current = {
         id: row.id, type: row.type, label: labelFor(row.type),
         question: row.question, cards: row.cards || [],
-        revealed: {}, done: true, interpreting: false,
+        // Неоткрытый расклад: карты рубашкой вверх + кнопка «Открыть карты».
+        revealed: {}, done: !!row.interpreted, interpreting: false,
+        fromHistory: !row.interpreted,
         interpretation: row.interpretation || ""
       };
-      renderTable(state.current, { done: true });
+      renderTable(state.current, { done: !!row.interpreted });
       showScreen("table");
     }).catch(function (err) { overlay(false); handleError(err); });
   }
@@ -2804,15 +2985,15 @@
           haptic("error");
           var dd = err.detail || {};
           if (dd.product) {
-            toast("Лимит исчерпан. Оплатить расклад за ⭐ " + (dd.price_stars || "") + "?");
+            toast("Лимит исчерпан. Оплатить расклад за ⭐ " + (dd.price_stars || "") + "?", "warn");
             offerPurchase(dd, function () { submitManual(); });
           } else {
-            toast("Лимит на сегодня исчерпан. Сброс в 00:00 UTC.");
+            toast("Лимит на сегодня исчерпан. Сброс в 00:00 UTC.", "warn");
           }
         }
         else if (err.status === 400) {
           var d = err.detail || {};
-          if (d.error === "duplicate_cards") toast("Карты не должны повторяться.");
+          if (d.error === "duplicate_cards") toast("Карты не должны повторяться.", "err");
           else if (d.error === "card_count") toast("Выбери все карты расклада.");
           else toast("Проверь выбранные карты.");
         } else handleError(err);
@@ -3195,15 +3376,15 @@
       if (err && err.status === 425 && d && d.error === "too_soon") {
         toast("Ещё чуть-чуть — подожди " + (d.wait_sec || 1) + "с.");
       } else if (err && err.status === 425 && d && d.error === "not_subscribed") {
-        toast("Не вижу подписки. Подпишись и нажми снова.");
+        toast("Не вижу подписки. Подпишись и нажми снова.", "err");
       } else if (err && err.status === 503 && d && d.error === "verification_unavailable") {
-        toast("Не смог проверить подписку — это на нашей стороне. Попробуй позже.");
+        toast("Не смог проверить подписку — это на нашей стороне. Попробуй позже.", "err");
       } else if (err && err.status === 503 && d && d.error === "quest_not_configured") {
-        toast("Задание пока не настроено. Загляни позже.");
+        toast("Задание пока не настроено. Загляни позже.", "err");
       } else if (err && err.status === 400 && d && d.error === "wrong_code") {
-        toast("Кодовое слово не совпало. Оно звучит в середине видео.");
+        toast("Кодовое слово не совпало. Оно звучит в середине видео.", "err");
       } else if (err && err.status === 429 && d && d.error === "too_many_attempts") {
-        toast("Слишком много попыток. Попробуй через час.");
+        toast("Слишком много попыток. Попробуй через час.", "err");
       } else if (err && err.status === 409) {
         toast("Уже получено."); loadQuests();
       } else { handleError(err); }
@@ -3228,7 +3409,7 @@
       if (onDone) onDone();
     }).catch(function (err) {
       overlay(false);
-      if (err && err.status === 402) { toast("Не хватает зёрен. Загляни на Тропу Гуся 🌾"); }
+      if (err && err.status === 402) { toast("Не хватает зёрен. Загляни на Тропу Гуся 🌾", "warn"); }
       else { handleError(err); }
     });
   }
@@ -3377,9 +3558,9 @@
     // повтор имеет смысл только в первом случае, и человеку важно понять разницу.
     var offline = (err && err.name === "TypeError") ||
                   (typeof navigator !== "undefined" && navigator.onLine === false);
-    if (offline) toast("Нет соединения. Проверь сеть и попробуй снова.");
-    else if (err && err.status === 401) toast("Не удалось подтвердить вход. Открой мини-приложение через Telegram.");
-    else toast("Что-то пошло не так. Попробуй ещё раз.");
+    if (offline) toast("Нет соединения. Проверь сеть и попробуй снова.", "err");
+    else if (err && err.status === 401) toast("Не удалось подтвердить вход. Открой мини-приложение через Telegram.", "err");
+    else toast("Что-то пошло не так. Попробуй ещё раз.", "err");
   }
 
   // ---- Bind ----
@@ -3507,7 +3688,7 @@
         return;
       }
     }
-    if (!API) { toast("API не настроен (js/config.js)."); }
+    if (!API) { toast("API не настроен (js/config.js).", "err"); }
     bind();
     showScreen("home");
     loadMe();

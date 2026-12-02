@@ -71,6 +71,9 @@
             </span>
           </button>
 
+          <!-- Неоткрытый расклад: куплен, но карты не перевёрнуты. -->
+          <button id="pending-spread" class="pending-spread" type="button" hidden></button>
+
           <!-- Трактователь + звание: один горизонтальный ряд из двух
                виджетов-карточек, чтобы не дробить экран по вертикали. -->
           <div class="hero-widgets">
@@ -250,6 +253,9 @@
       <!-- ================= CARD DIALOGUE ================= -->
       <section id="screen-chat" class="screen">
         <button class="back-link" id="chat-back"><span class="back-arrow" aria-hidden="true">‹</span><span class="back-label" data-i18n="ui.chat_back">К раскладу</span></button>
+        <!-- Заголовок экрана: «Разговор с картой» или «Обсуждение расклада»,
+             выставляется серверным тиром (chat.title). -->
+        <h1 id="chat-title" class="screen-title">Диалог</h1>
         <div class="chat-header">
           <div id="chat-card-emoji" class="chat-card-emoji">
             <img id="chat-card-img" class="chat-card-img" alt="" hidden>
