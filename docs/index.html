@@ -217,8 +217,9 @@
           <button class="back-link" id="manual-reset"><span class="back-arrow" aria-hidden="true">‹</span><span class="back-label" data-i18n="ui.manual_other">Другой расклад</span></button>
           <h3 id="manual-title" class="manual-title"></h3>
           <div class="q-wrap">
-            <textarea id="manual-q" class="q-input" rows="2" maxlength="240"
+            <textarea id="manual-q" class="q-input" rows="2"
               placeholder="Вопрос — по желанию, можно пропустить"></textarea>
+            <div id="manual-q-count" class="char-count">0 / 1000</div>
           </div>
           <div id="manual-slots" class="manual-slots"></div>
           <button id="manual-submit" class="btn-premium btn-draw" disabled>
@@ -263,9 +264,10 @@
         <div id="chat-turns" class="chat-turns"></div>
         <form id="chat-form" class="chat-form">
           <input id="chat-input" class="chat-input" type="text" autocomplete="off"
-                 placeholder="Спроси карту…" maxlength="500" />
+                 placeholder="Спроси карту…" />
           <button id="chat-send" class="chat-send" type="submit">↑</button>
         </form>
+        <div id="chat-count" class="char-count char-count-chat">0 / 2000</div>
       </section>
 
       <!-- ================= DECKS ================= -->
@@ -433,7 +435,8 @@
           <button id="q-sheet-close" class="picker-close" aria-label="Закрыть">×</button>
         </div>
         <div class="q-sheet-sub">Задай вопрос (по желанию) — трактовка его учтёт. Или просто разложи.</div>
-        <textarea id="q-sheet-input" class="q-sheet-input" rows="2" maxlength="240" placeholder="О чём спросить карты?"></textarea>
+        <textarea id="q-sheet-input" class="q-sheet-input" rows="2" placeholder="О чём спросить карты?"></textarea>
+        <div id="q-sheet-count" class="char-count">0 / 1000</div>
         <!-- Одна кнопка, но два слоя: подпись строго по центру, а цена —
              отдельной мелкой второй строкой. Никакой склейки через точку. -->
         <button id="q-sheet-go" class="btn-premium btn-draw">

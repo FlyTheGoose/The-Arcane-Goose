@@ -251,6 +251,41 @@
     if (state.catalog && state.catalog.length) renderCatalog();
   }
 
+  // ---- Лимиты текста (единый счётчик для вопросов и диалога) ----
+  // Было две беды: в разметке стояли магические maxlength=240/500, которые
+  // молча обрезали ввод, а сервер при этом разрешал 1000/2000 — человек не
+  // понимал, почему текст «не влезает». Теперь лимит приходит из config
+  // (через /api/me) и рядом с полем виден честный счётчик символов.
+  function charCounter(input, counterEl) {
+    if (!input || !counterEl) return;
+    if (input.__counterBound) return;
+    input.__counterBound = true;
+    function paint() {
+      var max = parseInt(input.getAttribute("maxlength") || "0", 10) || 0;
+      var n = (input.value || "").length;
+      counterEl.textContent = max ? (n + " / " + max) : String(n);
+      counterEl.classList.toggle("near", max > 0 && n >= max * 0.9);
+      counterEl.classList.toggle("full", max > 0 && n >= max);
+    }
+    input.addEventListener("input", paint);
+    paint();
+  }
+
+  function applyTextLimits(me) {
+    var limits = (me && me.text_limits) || {};
+    var qLimit = limits.question || 1000;
+    var cLimit = limits.chat || 2000;
+    [["#q-sheet-input", qLimit], ["#manual-q", qLimit], ["#chat-input", cLimit]]
+      .forEach(function (pair) {
+        var inp = $(pair[0]);
+        if (!inp) return;
+        inp.setAttribute("maxlength", String(pair[1]));
+      });
+    charCounter($("#q-sheet-input"), $("#q-sheet-count"));
+    charCounter($("#manual-q"), $("#manual-q-count"));
+    charCounter($("#chat-input"), $("#chat-count"));
+  }
+
   // ---- Limits / chips ----
   function fmtRemaining(v) { return v < 0 ? "∞" : String(v); }
 
@@ -389,6 +424,7 @@
       renderRank(me.rank);
       $("#admin-badge").hidden = !me.is_admin;
       updateStars(me.limits);
+      applyTextLimits(me);
       loadCatalog(me.limits);
       loadDeckPill();
       loadWeekBanner();

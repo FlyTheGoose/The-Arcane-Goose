@@ -1050,6 +1050,19 @@ body {
 .coll-cell.seen:active .coll-img { transform: scale(0.97); border-color: var(--gold-deep); }
 .coll-img { transition: transform 0.15s, border-color 0.15s; }
 
+/* ---- Счётчик символов у полей ввода ----
+   Показывает реальный лимит вместо молчаливого обрезания maxlength.
+   «near» — 90% и больше, «full» — упёрлись в потолок. */
+.char-count {
+  text-align: right; font-size: 10.5px; color: var(--ink-sub);
+  opacity: 0.6; margin: 2px 2px 0; line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.15s, opacity 0.15s;
+}
+.char-count.near { color: var(--gold); opacity: 0.9; }
+.char-count.full { color: var(--accent-2); opacity: 1; font-weight: 600; }
+.char-count-chat { text-align: right; padding: 0 2px 8px; margin-top: -2px; }
+
 /* ---- Просмотр карты из коллекции (лайтбокс) ---- */
 .cardview {
   position: fixed; inset: 0; z-index: 70;
