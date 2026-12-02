@@ -400,12 +400,24 @@
   }
 
   // ---- Трактователи (interpreter personas) ----
+  // Виджет в hero повторяет структуру звания: шапка с иконкой, имя, характер
+  // и нижняя строка-«метрика». Раньше под именем был пустой блок.
   function renderReaderPill(it) {
     if (!it) return;
     var em = $("#reader-pill-emoji");
     var nm = $("#reader-pill-name");
+    var tone = $("#reader-pill-tone");
+    var state = $("#reader-pill-state");
+    var fill = $("#reader-pill-bar-fill");
     if (em) em.textContent = it.emoji || "\uD83D\uDD2E";
     if (nm) nm.textContent = it.name || "Таролог";
+    if (tone) tone.textContent = it.tagline || "";
+    if (state) {
+      // Бесплатный голос — «всегда доступен», премиальный — «в подписке».
+      // Это честнее пустого места и объясняет, почему виджет вообще кликабелен.
+      state.textContent = it.free ? "базовый" : "в коллекции";
+    }
+    if (fill) fill.style.width = "100%";
   }
 
   function readerActionLabel(r) {
@@ -502,6 +514,11 @@
   // Ask the API for an invoice link, then hand it to Telegram.WebApp.openInvoice.
   // Telegram charges the user and pushes successful_payment to the BOT, which
   // fulfils the product; here we just refresh state once the popup says "paid".
+  //
+  // Важный нюанс времени: колбэк "paid" приходит из клиента сразу после оплаты,
+  // а кредит начисляет БОТ, когда до него дойдёт successful_payment. Разница
+  // может быть в секунды. Раньше мы сразу дёргали drawSpread — и человек видел
+  // «лимит исчерпан» уже ПОСЛЕ оплаты. Теперь ждём, пока кредит реально появится.
   function startPurchase(product, onPaid) {
     if (!product) return;
     overlay(true, "Готовлю оплату…");
@@ -514,7 +531,19 @@
             if (status === "paid") {
               haptic("success");
               toast("Оплата прошла ✨");
-              if (onPaid) { try { onPaid(); } catch (e) {} }
+              if (onPaid) {
+                // Даём боту время исполнить платёж, затем сверяем лимиты.
+                overlay(true, "Зачисляю…");
+                waitForCredit(product, function (ready) {
+                  overlay(false);
+                  if (!ready) {
+                    toast("Оплата прошла. Расклад появится через несколько секунд — обнови экран.");
+                    loadMe();
+                    return;
+                  }
+                  try { onPaid(); } catch (e) {}
+                });
+              }
               loadMe();
             } else if (status === "failed") {
               haptic("error"); toast("Оплата не удалась.");
@@ -527,6 +556,37 @@
         }
       })
       .catch(function (err) { overlay(false); handleError(err); });
+  }
+
+  // Ждём, пока /api/me покажет новый кредит по продукту extra:<action>.
+  // Поллим недолго (до ~10 с) и не блокируем интерфейс дольше, чем нужно.
+  function waitForCredit(product, cb) {
+    var action = String(product || "").replace(/^extra:/, "");
+    if (!action || action === product) { cb(true); return; }
+    var tries = 0;
+    var before = (freeLeftOfByAction(action) || 0);
+    function poll() {
+      tries += 1;
+      apiFetch("/api/me", { keep: true }).then(function (me) {
+        state.me = me;
+        state.prices = me.prices || state.prices;
+        var nowLeft = freeLeftOfByAction(action) || 0;
+        if (nowLeft > before || tries >= 8) {
+          renderLimits(me.limits);
+          renderCoins(me.coins);
+          cb(nowLeft > before);
+          return;
+        }
+        setTimeout(poll, 1200);
+      }).catch(function () { cb(false); });
+    }
+    setTimeout(poll, 900);
+  }
+
+  function freeLeftOfByAction(action) {
+    if (!action) return null;
+    var info = limitInfo(action);
+    return info ? info.total : null;
   }
 
   // Buy whatever the API said is required (à-la-carte spread / feature unlock).
@@ -1259,10 +1319,17 @@
 
   // ---- Вопрос перед раскладом (по желанию, для любого расклада/карты дня) ----
   var pendingSpread = null;
+  // Чем платим по нажатию главной кнопки шторки: free | coins | stars | null.
+  // Подпись кнопки и её действие обязаны совпадать.
+  var sheetPayMode = null;
 
   // Если бесплатного остатка нет — показываем внутри шторки явный выбор:
   // платить зёрнами (если хватает) или звёздами. Молчаливого автосписания
   // больше нет: раньше 429 сам списывал зёрна без подтверждения.
+  //
+  // Главная кнопка обязана делать ИМЕННО то, что написано у неё подписью.
+  // Раньше при нехватке зёрен она всё равно звала drawSpread → 429, поэтому
+  // оплата звёздами «не вызывалась вообще».
   function renderQuestionSheetPrice(type) {
     var go = $("#q-sheet-go");
     var priceEl = $("#q-sheet-price");
@@ -1272,38 +1339,49 @@
 
     var free = freeLeftOf(type);
     var isFree = (free === Infinity) || (free !== null && free > 0);
-    var p = priceOf(type);
+    var p = priceOf(type) || {};
+    var priceCoins = p.price_coins || 0;
+    var priceStars = p.price_stars || 0;
+    var coinsOn = !!(state.coins && state.coins.active);
+    var bal = coinsBalance();
+    var canCoins = coinsOn && priceCoins > 0 && bal >= priceCoins;
+    var canStars = priceStars > 0;
 
     starsBtn.hidden = true;
     note.hidden = true;
     note.textContent = "";
+    go.disabled = false;
 
     if (isFree) {
+      sheetPayMode = "free";
       priceEl.textContent = "бесплатно";
-      go.disabled = false;
       return;
     }
-    if (!p) {
-      priceEl.textContent = "";
+    // Карта дня не продаётся: докупить её нельзя ни зёрнами, ни звёздами.
+    if (!canStars && !canCoins) {
+      sheetPayMode = null;
+      go.disabled = true;
+      priceEl.textContent = "на сегодня всё";
+      note.hidden = false;
+      note.textContent = "Лимит на сегодня исчерпан. Возвращайся завтра.";
       return;
     }
-    var coinsOn = !!(state.coins && state.coins.active);
-    var bal = coinsBalance();
-    var canCoins = coinsOn && p.price_coins > 0 && bal >= p.price_coins;
-
     if (canCoins) {
       // Основная кнопка — зёрна. Звёзды остаются аккуратной ссылкой ниже.
-      priceEl.textContent = "за " + p.price_coins + " 🌾 · баланс " + bal + " 🌾";
-      go.disabled = false;
-      starsBtn.hidden = false;
-      starsBtn.textContent = "или оплатить " + (p.price_stars || 0) + " ⭐";
-    } else {
-      priceEl.textContent = "за " + (p.price_stars || 0) + " ⭐";
-      go.disabled = false;
-      if (coinsOn && p.price_coins > 0) {
-        note.hidden = false;
-        note.textContent = "не хватает " + Math.max(0, p.price_coins - bal) + " 🌾";
+      sheetPayMode = "coins";
+      priceEl.textContent = "за " + priceCoins + " 🌾 · баланс " + bal + " 🌾";
+      if (canStars) {
+        starsBtn.hidden = false;
+        starsBtn.textContent = "или оплатить " + priceStars + " ⭐";
       }
+      return;
+    }
+    // Зёрен не хватает — платим звёздами, и кнопка делает именно это.
+    sheetPayMode = "stars";
+    priceEl.textContent = "за " + priceStars + " ⭐";
+    if (coinsOn && priceCoins > 0) {
+      note.hidden = false;
+      note.textContent = "не хватает " + Math.max(0, priceCoins - bal) + " 🌾";
     }
   }
 
@@ -1324,24 +1402,31 @@
   function closeQuestionSheet() {
     $("#q-sheet").hidden = true;
     pendingSpread = null;
+    sheetPayMode = null;
   }
+
+  // Главная кнопка шторки. Режим выбрал renderQuestionSheetPrice — здесь мы
+  // только исполняем его буквально, без «попробуем всё равно».
   function confirmQuestionSheet() {
     var t = pendingSpread;
+    if (!t) return;
     var inp = $("#q-sheet-input");
     var q = inp ? (inp.value || "").trim() || null : null;
-    var t2 = t;
-    closeQuestionSheet();
-    if (!t2) return;
-    var free = freeLeftOf(t2);
-    var isFree = (free === Infinity) || (free !== null && free > 0);
-    var p = priceOf(t2);
-    var coinsOn = !!(state.coins && state.coins.active);
-    if (!isFree && p && coinsOn && p.price_coins > 0 && coinsBalance() >= p.price_coins) {
-      // Покупка за зёрна — ТОЛЬКО после явного нажатия основной кнопки.
-      payWithCoins(actionFor(t2), function () { drawSpread(t2, q); });
+    var mode = sheetPayMode;
+    if (sheetPayMode === "stars") {
+      // Не закрываем шторку до ответа Telegram: человек должен видеть, что
+      // оплата реально началась, а не «ничего не произошло».
+      closeQuestionSheet();
+      startPurchase("extra:" + actionFor(t), function () { drawSpread(t, q); });
       return;
     }
-    drawSpread(t2, q);
+    closeQuestionSheet();
+    if (mode === "coins") {
+      payWithCoins(actionFor(t), function () { drawSpread(t, q); });
+      return;
+    }
+    if (mode === null) return; // кнопка была disabled — сюда не попадаем
+    drawSpread(t, q);
   }
   function actionFor(key) {
     var cat = (state.catalog || []).filter(function (s) { return s.key === key; })[0];
@@ -3096,6 +3181,13 @@
       overlay(false);
       haptic("success");
       if (res.coins) renderCoins(res.coins);
+      // Кредит уже куплен — обновляем лимиты, иначе карточка продолжит
+      // показывать «0» и шторка предложит платить второй раз.
+      if (res.limits) {
+        if (state.me) state.me.limits = res.limits;
+        renderLimits(res.limits);
+        updateStars(res.limits);
+      }
       toast("Оплачено 🌾 " + (res.spent || ""));
       if (onDone) onDone();
     }).catch(function (err) {
@@ -3127,48 +3219,111 @@
     if (!body) return;
     body.innerHTML = "";
     var fb = res.feedback || {};
-    var top = el("div", "admin-cards");
-    function stat(label, val) {
-      var c = el("div", "admin-stat");
-      c.appendChild(el("div", "admin-stat-val", String(val)));
-      c.appendChild(el("div", "admin-stat-lbl", label));
+    var wallet = res.wallet || {};
+
+    // ── Верхние цифры ────────────────────────────────────────────────
+    var top = el("div", "adm-kpis");
+    function kpi(icon, label, val) {
+      var c = el("div", "adm-kpi");
+      c.appendChild(el("div", "adm-kpi-ico", icon));
+      c.appendChild(el("div", "adm-kpi-val", String(val)));
+      c.appendChild(el("div", "adm-kpi-lbl", label));
       return c;
     }
-    top.appendChild(stat("Пользователи", res.users || 0));
-    top.appendChild(stat("Расклады", res.spreads || 0));
-    top.appendChild(stat("Ответов по карте дня", fb.total || 0));
+    top.appendChild(kpi("👥", "Пользователи", res.users || 0));
+    top.appendChild(kpi("🃏", "Расклады", res.spreads || 0));
+    top.appendChild(kpi("🌾", "Зёрна в обороте", wallet.balance || 0));
+    top.appendChild(kpi("🎁", "Welcome выдан", wallet.welcome_grants || 0));
     body.appendChild(top);
 
-    var fbBox = el("div", "admin-fb");
-    fbBox.appendChild(el("div", "admin-h", "Карта дня — совпадения"));
-    var bars = el("div", "admin-bars");
-    [["Совпало", fb.pct_match || 0, "green"], ["Частично", fb.pct_partial || 0, "yellow"], ["Не похоже", fb.pct_miss || 0, "red"]].forEach(function (r) {
-      var row = el("div", "admin-bar-row");
-      row.appendChild(el("span", "admin-bar-lbl", r[0]));
-      var track = el("div", "admin-bar-track");
-      var fill = el("div", "admin-bar-fill " + r[2]);
-      fill.style.width = r[1] + "%";
-      track.appendChild(fill);
-      row.appendChild(track);
-      row.appendChild(el("span", "admin-bar-pct", r[1] + "%"));
-      bars.appendChild(row);
-    });
-    fbBox.appendChild(bars);
+    // ── Кошелёк ─────────────────────────────────────────────────────
+    var wbox = el("div", "adm-card");
+    wbox.appendChild(el("div", "adm-h", "🌾 Экономика зёрен"));
+    var wrow = el("div", "adm-wallet");
+    function wstat(label, val, cls) {
+      var c = el("div", "adm-wstat" + (cls ? " " + cls : ""));
+      c.appendChild(el("div", "adm-wstat-val", String(val)));
+      c.appendChild(el("div", "adm-wstat-lbl", label));
+      return c;
+    }
+    wrow.appendChild(wstat("Начислено", "+" + (wallet.earned || 0), "in"));
+    wrow.appendChild(wstat("Потрачено", "−" + (wallet.spent || 0), "out"));
+    wrow.appendChild(wstat("Балансы", wallet.balance || 0));
+    wbox.appendChild(wrow);
+    var reasons = wallet.by_reason || [];
+    if (reasons.length) {
+      var rlist = el("div", "adm-reasons");
+      var maxReason = reasons[0].amount || 1;
+      reasons.forEach(function (r) {
+        var row = el("div", "adm-reason");
+        row.appendChild(el("span", "adm-reason-name", ADMIN_REASON_NAMES[r.reason] || r.reason));
+        var track = el("div", "adm-track");
+        var fill = el("div", "adm-fill");
+        fill.style.width = Math.round(100 * r.amount / maxReason) + "%";
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el("span", "adm-reason-val", String(r.amount)));
+        rlist.appendChild(row);
+      });
+      wbox.appendChild(rlist);
+    }
+    body.appendChild(wbox);
+
+    // ── Совпадения карты дня ────────────────────────────────────────
+    var fbBox = el("div", "adm-card");
+    fbBox.appendChild(el("div", "adm-h", "🎴 Карта дня — совпадения"));
+    if (!fb.total) {
+      fbBox.appendChild(el("div", "adm-empty", "Пока нет ответов."));
+    } else {
+      var bars = el("div", "adm-bars");
+      [["Совпало", fb.pct_match || 0, "ok"], ["Частично", fb.pct_partial || 0, "mid"], ["Не похоже", fb.pct_miss || 0, "bad"]].forEach(function (r) {
+        var row = el("div", "adm-bar-row");
+        row.appendChild(el("span", "adm-bar-lbl", r[0]));
+        var track = el("div", "adm-track");
+        var fill = el("div", "adm-fill " + r[2]);
+        fill.style.width = r[1] + "%";
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el("span", "adm-bar-pct", r[1] + "%"));
+        bars.appendChild(row);
+      });
+      fbBox.appendChild(bars);
+    }
     body.appendChild(fbBox);
 
+    // ── Топ карт ────────────────────────────────────────────────────
     var cards = (res.cards && res.cards.top) || [];
     if (cards.length) {
-      var cbox = el("div", "admin-topcards");
-      cbox.appendChild(el("div", "admin-h", "Частые карты дня"));
+      var cbox = el("div", "adm-card");
+      cbox.appendChild(el("div", "adm-h", "✨ Частые карты дня"));
+      var maxCard = (cards[0] && cards[0].count) || 1;
       cards.forEach(function (c) {
-        var row = el("div", "admin-card-row");
-        row.appendChild(el("span", "admin-card-name", (c.emoji || "🃏") + " " + (c.name || c.id || "")));
-        row.appendChild(el("span", "admin-card-cnt", "×" + (c.count || 0)));
+        var row = el("div", "adm-card-row");
+        row.appendChild(el("span", "adm-card-name", (c.emoji || "🃏") + " " + (c.name || c.id || "")));
+        var track = el("div", "adm-track");
+        var fill = el("div", "adm-fill");
+        fill.style.width = Math.round(100 * (c.count || 0) / maxCard) + "%";
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el("span", "adm-card-cnt", "×" + (c.count || 0)));
         cbox.appendChild(row);
       });
       body.appendChild(cbox);
     }
   }
+
+  var ADMIN_REASON_NAMES = {
+    welcome: "Welcome-пакет",
+    calendar_reward: "Календарь",
+    calendar: "Календарь",
+    feedback: "Вечерний фидбэк",
+    milestone: "Вехи",
+    quest: "Задания",
+    admin: "Ручной подарок",
+    reward: "Ручной подарок",
+    refund: "Возврат",
+    redeem: "Покупка расклада",
+  };
 
   // ---- Utils ----
   function fmtDate(s) {
