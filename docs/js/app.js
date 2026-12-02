@@ -784,17 +784,23 @@
     }
     var sub = $("#premium-card-sub");
     if (sub) {
+      // Тексты описывают РЕАЛЬНЫЕ лимиты: без «безлимита», которого нет.
+      var ddl = (f.deep_dive && f.deep_dive.daily_premium) || 3;
+      var cdl = (f.chat && f.chat.premium_daily_limit) || 3;
+      var cturns = (f.chat && f.chat.max_turns) || 10;
+      var limitsLine = "все расклады, до " + ddl + " разборов и до " + cdl +
+        " диалогов в день (до " + cturns + " ходов в каждом)";
       sub.textContent = isPrem
-        ? "Подписка активна: все расклады, глубокие разборы и диалог с картой без дневных ограничений."
-        : "Все расклады, глубокие разборы и диалог с картой — без дневных ограничений.";
+        ? ("Подписка активна: " + limitsLine + ", итог недели — без ограничений.")
+        : ("Premium: " + limitsLine + ".");
     }
     // Подпись свёрнутой строки: коротко объясняет, что даёт подписка,
     // без открытия карточки.
     var subline = $("#premium-subline");
     if (subline) {
       subline.textContent = isPrem
-        ? "Активна · все расклады открыты"
-        : "Все расклады без дневных лимитов";
+        ? "Активна · расклады, разборы и диалоги"
+        : "Расклады, разборы и диалоги с лимитом";
     }
     var until = $("#premium-until");
     if (until) {
@@ -812,8 +818,8 @@
       if (included) {
         foot.textContent = "Оформляется здесь, оплата — звёздами Telegram, " +
           "автопродление раз в " + days + " дней. Отменить можно в любой момент. " +
-          "После оформления зайди в «Трактователи» и выбери своего — " +
-          "один платный трактователь входит в подписку.";
+          "В подписку входит один платный трактователь на выбор — " +
+          "выбери его в «Трактователях».";
       }
     }
 
@@ -1898,9 +1904,12 @@
     $("#deep-wrap").hidden = false;
     var price = $("#deep-price");
     var f = state.features;
-    if (f && f.monetization_active && !(f.deep_dive && f.deep_dive.included)) {
+    var dd = (f && f.deep_dive) || {};
+    // Premium с остатком дневной квоты — разбор включён, цену не показываем.
+    var included = !!dd.included && !dd.free && (dd.daily_premium || 0) > 0;
+    if (f && f.monetization_active && !included) {
       price.hidden = false;
-      price.textContent = "⭐ " + ((f.deep_dive && f.deep_dive.price_stars) || "");
+      price.textContent = "⭐ " + (dd.price_stars || "");
     } else {
       price.hidden = true;
     }
@@ -1929,11 +1938,87 @@
         btn.disabled = false;
         lbl.textContent = old;
         if (err.status === 402) {
-          var d = err.detail || {};
-          toast("Расширенная трактовка за ⭐ " + (d.price_stars || "") + ".");
-          offerPurchase(d, loadDeep);
+          openDeepPaywall(cur.id, err.detail || {});
         } else handleError(err);
       });
+  }
+
+  // Шторка оплаты разбора: тот же паттерн, что у диалога — без молчаливого
+  // списания, зёрна основной кнопкой, звёзды вторичной ссылкой.
+  function openDeepPaywall(spreadId, d) {
+    var sheet = $("#deep-sheet");
+    if (!sheet) { deepPayFallback(spreadId, d); return; }
+    var fdd = (state.features && state.features.deep_dive) || {};
+    var stars = d.price_stars || fdd.price_stars || 0;
+    var coins = d.price_coins || fdd.price_coins || 0;
+    var bal = coinsBalance();
+    var coinsOn = !!(state.coins && state.coins.active);
+    var canCoins = coinsOn && coins > 0 && bal >= coins;
+    var limitHit = d.reason === "premium_daily_exhausted";
+
+    $("#deep-sheet-title").textContent = "Глубокий разбор";
+    $("#deep-sheet-sub").textContent = limitHit
+      ? "Дневной лимит разборов по подписке исчерпан — этот можно открыть отдельно."
+      : "Расширенный анализ: связи карт, слепые зоны и проверяемые шаги.";
+
+    var main = $("#deep-sheet-main");
+    main.innerHTML = "";
+    main.appendChild(el("span", "bp-label bp-label-center", "Глубокий разбор"));
+    main.appendChild(el("span", "bp-sub", canCoins
+      ? ("за " + coins + " 🌾 · баланс " + bal + " 🌾")
+      : ("за " + stars + " ⭐")));
+    main.onclick = function () {
+      closeDeepSheet();
+      if (canCoins) payDeepWithCoins(spreadId);
+      else startPurchase("deep:" + spreadId, loadDeep);
+    };
+
+    var alt = $("#deep-sheet-stars");
+    if (canCoins && stars > 0) {
+      alt.hidden = false;
+      alt.textContent = "или оплатить " + stars + " ⭐";
+      alt.onclick = function () {
+        closeDeepSheet();
+        startPurchase("deep:" + spreadId, loadDeep);
+      };
+    } else {
+      alt.hidden = true;
+    }
+    var note = $("#deep-sheet-note");
+    if (!canCoins && coinsOn && coins > 0) {
+      note.hidden = false;
+      note.textContent = "не хватает " + Math.max(0, coins - bal) + " 🌾";
+    } else {
+      note.hidden = true;
+    }
+    sheet.hidden = false;
+    haptic("light");
+  }
+
+  function closeDeepSheet() {
+    var sheet = $("#deep-sheet");
+    if (sheet) sheet.hidden = true;
+  }
+
+  function payDeepWithCoins(spreadId) {
+    overlay(true, "Открываю разбор…");
+    apiFetch("/api/deep/redeem", { method: "POST", body: { spread_id: spreadId } })
+      .then(function (res) {
+        overlay(false);
+        if (res.coins) renderCoins(res.coins);
+        haptic("success");
+        loadDeep();
+      })
+      .catch(function (err) {
+        overlay(false);
+        if (err && err.status === 402) toast("Не хватает зёрен 🌾", "warn");
+        else handleError(err);
+      });
+  }
+
+  function deepPayFallback(spreadId, d) {
+    toast("Глубокий разбор за ⭐ " + (d.price_stars || ""), "warn");
+    offerPurchase({ product: "deep:" + spreadId, price_stars: d.price_stars }, loadDeep);
   }
 
   // ---- Card dialogue ----
@@ -2437,6 +2522,14 @@
       var goal2 = w.goal_days || 7;
       info.textContent = "Карта дня отмечена в " + w.distinct_days + " из " + goal2 + " дней этой недели (для итога хватит " + w.min_days + ").";
       body.appendChild(info);
+      var wi = w.info || {};
+      if (wi.model) {
+        // Модель и условия — честно и без несуществующей кнопки «купить итог».
+        var facts = el("div", "week-locked-note");
+        facts.textContent = "Модель: " + wi.model +
+          " · трактовка бесплатна " + (wi.free_limit || 2) + " раза за всё время, дальше входит в Premium.";
+        body.appendChild(facts);
+      }
       var btn = el("button", "btn-premium");
       btn.innerHTML = '<span class="bp-ico">🌙</span><span class="bp-label">Получить итог недели</span>';
       btn.disabled = !w.can_claim;
@@ -3600,6 +3693,10 @@
     if (qsClose) qsClose.addEventListener("click", closeQuestionSheet);
     var qsBg = $("#q-sheet");
     if (qsBg) qsBg.addEventListener("click", function (e) { if (e.target === qsBg) closeQuestionSheet(); });
+    var dsClose = $("#deep-sheet-close");
+    if (dsClose) dsClose.addEventListener("click", closeDeepSheet);
+    var dsBg = $("#deep-sheet");
+    if (dsBg) dsBg.addEventListener("click", function (e) { if (e.target === dsBg) closeDeepSheet(); });
     var qsInput = $("#q-sheet-input");
     if (qsInput) qsInput.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) confirmQuestionSheet();
