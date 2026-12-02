@@ -31,6 +31,11 @@
   --line: rgba(217, 192, 138, 0.22);
   --line-strong: rgba(217, 192, 138, 0.4);
   --tint: rgba(217, 192, 138, 0.07);
+  /* «Подарочный» бейдж (бесплатный лимит/бонус): в нуаре — приглушённая зелень,
+     чтобы не спорить с золотом и вином. */
+  --grant: #86c39b;
+  --grant-bg: rgba(134, 195, 155, 0.13);
+  --grant-border: rgba(134, 195, 155, 0.38);
 }
 
 /* ---- Violet (mystic) ---- */
@@ -50,6 +55,10 @@
   --line: rgba(165, 139, 255, 0.24);
   --line-strong: rgba(165, 139, 255, 0.45);
   --tint: rgba(165, 139, 255, 0.08);
+  /* В фиолете подарок — фиолетовый, это родной акцент темы. */
+  --grant: #a58bff;
+  --grant-bg: rgba(123, 92, 255, 0.18);
+  --grant-border: rgba(165, 139, 255, 0.5);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -249,7 +258,21 @@ body {
 .spread-group[data-group="celtic"] .group-head::before {
   background: linear-gradient(180deg, #6b5324 0%, #4a3a1a 100%);
 }
-.group-head-main { display: flex; align-items: center; gap: 12px; }
+.group-head-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* Правая часть шапки: цена группы (опционально) + стрелка аккордеона. */
+.group-head-side { display: flex; align-items: center; gap: 8px; flex: none; }
+/* Цена группы одной строкой: «🌾 25 · ⭐ 5». Мягкая, чтобы не спорить с
+   названием; внутри карточек ценник тогда не дублируется. */
+.group-price {
+  display: flex; align-items: baseline; gap: 5px; white-space: nowrap;
+  font-size: 11.5px; color: var(--ink-sub); letter-spacing: 0.01em;
+}
+.group-price b { color: var(--gold); font-weight: 700; }
+.group-price .gp-sep { opacity: 0.45; }
+.group-price .gp-from { font-size: 11px; opacity: 0.8; }
+/* «от 40 🌾» — только у свёрнутой шапки; в раскрытой цены стоят на карточках. */
+.group-price-soft { display: none; }
+.group-price-soft.show { display: flex; }
 /* Глиф в кружке — основной визуальный различитель */
 .group-glyph {
   width: 30px;
@@ -326,7 +349,21 @@ body {
   background: rgba(0,0,0,0.28); border: 1px solid var(--panel-border);
   padding: 4px 8px; border-radius: 999px;
 }
-.sc-chip.empty { color: var(--accent-2); border-color: var(--accent); }
+/* Доступный бесплатный/бонусный расклад: счётчик вместо цены, цвет из темы. */
+.sc-chip.grant {
+  color: var(--grant);
+  background: var(--grant-bg);
+  border-color: var(--grant-border);
+}
+.sc-chip.grant.unlimited { font-size: 15px; padding: 3px 9px; }
+/* Ноль не показываем вовсе (см. renderLimits): столбец нулей давил на глаза.
+   Пустой чип не должен занимать место, даже если его забыли скрыть. */
+.sc-chip:empty { display: none; }
+/* Счётчик общего лимита в шапке группы («тройки» делят один spread_three). */
+.sc-chip.head-chip { min-width: 26px; font-size: 12px; padding: 3px 8px; }
+/* Цена ушла в шапку группы — карточке правый столбец не нужен, длинные
+   названия («Причина и следствие») больше не упираются в цифры. */
+.spread-card.price-in-head .spread-body { padding-right: 2px; }
 
 /* ---- Week banner ---- */
 .week-banner {
@@ -542,7 +579,6 @@ body {
   gap: 2px; font-size: 11px; color: var(--ink-sub); line-height: 1.25;
 }
 .spread-price b { color: var(--gold); font-size: 12px; font-weight: 700; }
-.spread-price .sp-free { color: var(--gold); font-weight: 700; font-size: 12px; }
 /* ---- Card dialogue ---- */
 #screen-chat.active { display: flex; flex-direction: column; min-height: calc(100dvh - var(--tab-h) - 30px); }
 .chat-header { display: flex; align-items: center; gap: 12px; padding: 6px 0 12px; border-bottom: 1px solid var(--panel-border); }

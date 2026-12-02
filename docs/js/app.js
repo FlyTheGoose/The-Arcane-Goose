@@ -263,8 +263,27 @@
       var lim = limits[action];
       // Бонусы (отметки/сюрприз) — тоже доступные расклады сверх лимита.
       var rem = (lim.remaining || 0) + (lim.bonuses || 0);
+      var card = chip.closest ? chip.closest(".spread-card") : null;
+      var price = card ? card.querySelector(".spread-price") : null;
+      if (!lim.unlimited && rem <= 0) {
+        // Столбец нулей вдоль экрана и место съедал, и давил «у тебя везде
+        // по нулям». Ноль не показываем вообще: цена на карточке и так
+        // объясняет, что расклад платный.
+        chip.hidden = true;
+        chip.textContent = "";
+        if (price) price.hidden = false;
+        return;
+      }
+      chip.hidden = false;
       chip.textContent = lim.unlimited ? "∞" : fmtRemaining(rem);
-      chip.classList.toggle("empty", !lim.unlimited && rem === 0);
+      // Бесплатный остаток/бонус — это подарок, красим в теме (нуар — зелень,
+      // фиолет — родной акцент). Hero «Карты дня» оставляем золотым: это не
+      // бонус, а главный ежедневный ритуал, и зелень рядом с золотом спорит.
+      if (!chip.classList.contains("day-hero-chip")) chip.classList.add("grant");
+      chip.classList.toggle("unlimited", !!lim.unlimited);
+      // Счётчик и ценник не показываем одновременно: слева от чипа уже
+      // сказано «бесплатно/осталось N», цена тут была бы второй цифрой.
+      if (price) price.hidden = true;
     });
     // Hero «Карта дня»: когда лимит на сегодня исчерпан — приглушаем CTA,
     // но баннер остаётся (карту можно докупить зёрнами/звёздами из шторки).
@@ -273,6 +292,7 @@
       dayHero.classList.toggle("done",
         !limits.spread_single.unlimited && limits.spread_single.remaining === 0);
     }
+    syncGroupPrices();
   }
 
   function labelFor(type) {
@@ -291,13 +311,26 @@
     return cat ? { price_stars: cat.price_stars, price_coins: cat.price_coins } : null;
   }
 
+  // Сколько бесплатных/бонусных раскладов доступно по action. remaining уже
+  // включает купленные кредиты; бонусы (отметки/сюрприз) сервер отдаёт отдельно.
+  function limitInfo(action, limits) {
+    var src = limits || (state.me && state.me.limits);
+    var lim = src && action ? src[action] : null;
+    if (!lim) return null;
+    return {
+      unlimited: !!lim.unlimited,
+      total: lim.unlimited ? Infinity : (lim.remaining || 0) + (lim.bonuses || 0)
+    };
+  }
+
   function freeLeftOf(key) {
     var cat = (state.catalog || []).filter(function (s) { return s.key === key; })[0];
-    if (!cat || !state.me || !state.me.limits) return null;
-    var lim = state.me.limits[cat.action];
-    if (!lim) return null;
-    if (lim.unlimited) return Infinity;
-    return (lim.remaining || 0);
+    if (!cat) return null;
+    var info = limitInfo(cat.action);
+    if (info) return info.total;
+    // Каталог мог прийти раньше /api/me — используем free_remaining из него.
+    return (cat.free_remaining === null || cat.free_remaining === undefined)
+      ? null : cat.free_remaining;
   }
 
   function coinsBalance() {
@@ -319,20 +352,21 @@
     return "за " + (p.price_stars || 0) + " ⭐";
   }
 
-  // Бейдж на карточке каталога: «Бесплатно» или «🌾 25 · ⭐ 5».
-  function spreadPriceBadge(key) {
-    var free = freeLeftOf(key);
-    var box = el("div", "spread-price");
-    if (free === Infinity || (free !== null && free > 0)) {
-      box.appendChild(el("span", "sp-free", "Бесплатно"));
-      return box;
-    }
+  /* Бейдж цены на карточке: «🌾 25 · ⭐ 5».
+   muted=true — цену уже показали в шапке группы, второй раз не дублируем. */
+  function spreadPriceBadge(key, muted) {
+    if (muted) return null;
     var p = priceOf(key);
     if (!p) return null;
+    var box = el("div", "spread-price");
     if (state.coins && state.coins.active && p.price_coins > 0) {
       box.appendChild(el("b", null, fmtCoins(p.price_coins)));
     }
     box.appendChild(el("span", null, fmtStars(p.price_stars || 0)));
+    // Есть бесплатный остаток/бонус — ценник не нужен, справа встанет счётчик.
+    // Прячем, а не не создаём: когда лимит кончится, renderLimits вернёт цену.
+    var free = freeLeftOf(key);
+    if (free === Infinity || (free !== null && free > 0)) box.hidden = true;
     return box;
   }
 
@@ -938,6 +972,92 @@
     return typeof m.sub === "function" ? m.sub(s) : m.sub;
   }
 
+  // Если в группе сейчас есть бесплатные/бонусные расклады, цену в шапке не
+  // показываем: у человека всё бесплатно, цифры только путают.
+  function groupHasFree(items) {
+    return items.some(function (s) {
+      var f = freeLeftOf(s.key);
+      return f === Infinity || (f !== null && f > 0);
+    });
+  }
+
+  // Карта дня не продаётся вовсе (0/0) — в цену группы она не идёт.
+  function pricedItems(items) {
+    return (items || []).filter(function (s) {
+      var p = priceOf(s.key);
+      return p && (p.price_coins > 0 || (p.price_stars || 0) > 0);
+    });
+  }
+
+  // Групповая цена: «🌾 25 · ⭐ 5» одной строкой. Возвращает null, если цены
+  // внутри группы разные — тогда ценник остаётся на карточках.
+  function groupPriceNode(items) {
+    items = pricedItems(items);
+    if (!items || items.length < 2) return null;
+    var first = priceOf(items[0].key);
+    if (!first) return null;
+    var same = items.every(function (s) {
+      var p = priceOf(s.key);
+      return p && p.price_stars === first.price_stars &&
+        p.price_coins === first.price_coins;
+    });
+    if (!same) return null;
+    var box = el("div", "group-price");
+    if (state.coins && state.coins.active && first.price_coins > 0) {
+      box.appendChild(el("b", null, fmtCoins(first.price_coins)));
+      box.appendChild(el("span", "gp-sep", "·"));
+    }
+    box.appendChild(el("span", null, fmtStars(first.price_stars || 0)));
+    // Пока в группе есть бесплатный/бонусный расклад, цену не показываем:
+    // у человека всё бесплатно, цифры только путают. renderLimits обновит.
+    if (groupHasFree(items)) box.hidden = true;
+    return box;
+  }
+
+  // Мягкая цена для группы с разными ценами (кресты): «от 40 🌾».
+  // Видна только у свёрнутого аккордеона — в раскрытом цены стоят на карточках.
+  function groupSoftPriceNode(items) {
+    // Карта дня (0/0) не продаётся — в «от N» она не участвует, иначе
+    // группа «На день» показывала бы бессмысленное «от ⭐ 0».
+    items = pricedItems(items);
+    if (!items || items.length < 2) return null;
+    var minCoins = null, minStars = null, coinsOn = !!(state.coins && state.coins.active);
+    items.forEach(function (s) {
+      var p = priceOf(s.key);
+      if (!p) return;
+      if (minCoins === null || p.price_coins < minCoins) minCoins = p.price_coins;
+      if (minStars === null || (p.price_stars || 0) < minStars) minStars = p.price_stars || 0;
+    });
+    if (minCoins === null) return null;
+    var box = el("div", "group-price group-price-soft");
+    box.appendChild(el("span", "gp-from", "от"));
+    if (coinsOn && minCoins > 0) {
+      box.appendChild(el("b", null, fmtCoins(minCoins)));
+    } else {
+      box.appendChild(el("b", null, fmtStars(minStars || 0)));
+    }
+    return box;
+  }
+
+  // Шапка группы зависит от лимитов: если внутри появился бесплатный/бонусный
+  // расклад, общая цена в шапке врёт («всё платно») — прячем её.
+  function syncGroupPrices() {
+    $all(".spread-group").forEach(function (group) {
+      var free = Array.prototype.some.call(
+        group.querySelectorAll("[data-chip]"),
+        function (chip) { return !chip.hidden; }
+      );
+      var price = group.querySelector(".group-head-side .group-price:not(.group-price-soft)");
+      if (price) price.hidden = free;
+      var soft = group.querySelector(".group-price-soft");
+      if (soft) {
+        var collapsed = group.classList.contains("collapsed");
+        soft.hidden = free;
+        soft.classList.toggle("show", collapsed && !free);
+      }
+    });
+  }
+
   // Строит сворачиваемую группу: шапка-кнопка + список карточек.
   function buildSpreadGroup(g, items, cardFactory) {
     var collapsed = g !== DEFAULT_OPEN_GROUP;
@@ -946,19 +1066,60 @@
 
     var head = el("button", "group-head");
     head.setAttribute("type", "button");
+    head.setAttribute("aria-expanded", collapsed ? "false" : "true");
     var main = el("div", "group-head-main");
     // Иконка в кружке слева от заголовка (SVG-метафора или глиф темы)
     main.appendChild(fillIcon(el("div", "group-glyph"), g, groupGlyph(g)));
     main.appendChild(el("span", "group-title", GROUP_TITLES[g] || g));
     main.appendChild(el("span", "group-count", String(items.length)));
     head.appendChild(main);
-    head.appendChild(el("span", "group-chevron", "\u203a"));
+
+    // Правая часть: цена группы (если у всех карточек одна) + стрелка.
+    // Повторять один и тот же ценник на четырёх карточках — тавтология и
+    // теснота; в шапке он читается сразу и освобождает карточки.
+    var side = el("div", "group-head-side");
+    var price = groupPriceNode(items);
+    if (price) side.appendChild(price);
+    else {
+      // Разные цены (кресты): общая цена не имеет смысла внутри раскрытого
+      // списка, но у свёрнутой шапки «от 40 🌾» даёт порядок величины.
+      var soft = groupSoftPriceNode(items);
+      if (soft) {
+        if (collapsed) soft.classList.add("show");
+        side.appendChild(soft);
+      }
+    }
+    side.appendChild(el("span", "group-chevron", "\u203a"));
+    head.appendChild(side);
+
+    // Тройки делят ОДИН суточный лимит (spread_three): счётчик в каждой из
+    // четырёх карточек — тот же столбец одинаковых цифр. Показываем его один
+    // раз в шапке, а карточки оставляем чистыми.
+    var sharedAction = items.every(function (s) { return s.action === items[0].action; });
+    var headChip = null;
+    if (sharedAction) {
+      headChip = el("div", "sc-chip head-chip", "");
+      headChip.setAttribute("data-chip", items[0].action);
+      headChip.hidden = true;
+      side.insertBefore(headChip, side.querySelector(".group-chevron"));
+    }
 
     var list = el("div", "spreads group-list");
-    items.forEach(function (s) { list.appendChild(cardFactory(s)); });
+    items.forEach(function (s) {
+      list.appendChild(cardFactory(s, {
+        priceInHead: !!price,
+        hideChip: sharedAction
+      }));
+    });
 
     head.addEventListener("click", function () {
+      var willCollapse = !group.classList.contains("collapsed");
       group.classList.toggle("collapsed");
+      head.setAttribute("aria-expanded", willCollapse ? "false" : "true");
+      // «от 40 🌾» показываем только в свёрнутом виде: у раскрытой группы
+      // цены стоят на карточках, и мягкая цифра в шапке только мешает.
+      var soft = side.querySelector(".group-price-soft");
+      if (soft) soft.classList.toggle("show", willCollapse);
       haptic("light");
     });
 
@@ -994,10 +1155,17 @@
     // Hero показываем только если «Карта дня» вообще есть в каталоге.
     var hero = $("#day-hero");
     if (hero) hero.hidden = !state.catalog.some(function (s) { return s.key === "single"; });
+    // Чипы/бейджи зависят от лимитов и баланса — перерисовываем после сборки.
+    renderLimits(state.me && state.me.limits);
   }
 
-  function spreadCard(s) {
+  function spreadCard(s, opts) {
+    var priceInHead = !!(opts && opts.priceInHead);
+    var hideChip = !!(opts && opts.hideChip);
     var btn = el("button", "spread-card");
+    // Цена группы в шапке — карточке больше не нужен собственный правый
+    // столбец цен: он и теснил длинные названия («Причина и следствие»).
+    if (priceInHead) btn.classList.add("price-in-head");
     btn.setAttribute("data-spread", s.key);
     // SVG-метафора в кружке; нет своей — текстовый глиф темы
     var ico = fillIcon(el("div", "spread-ico"), s.key, spreadGlyph(s.key, s.emoji));
@@ -1007,12 +1175,17 @@
     body.appendChild(el("div", "spread-name", meta ? meta.name : shortName(s)));
     body.appendChild(el("div", "spread-desc", meta ? spreadSub(s) : (s.label + " · " + s.n + cardWord(s.n))));
     btn.appendChild(body);
-    // Цена видна ДО клика: «Бесплатно» или «🌾 25 / ⭐ 5».
-    var badge = spreadPriceBadge(s.key);
+    // Справа — что-то одно, чтобы не было двух конкурирующих цифр:
+    // есть бесплатный остаток/бонус → только счётчик (зелёный/фиолетовый);
+    // иначе → только цена (и то не дублируем её, если она уже в шапке).
+    var badge = spreadPriceBadge(s.key, priceInHead);
     if (badge) btn.appendChild(badge);
-    var chip = el("div", "sc-chip", "…");
-    chip.setAttribute("data-chip", s.action);
-    btn.appendChild(chip);
+    if (!hideChip) {
+      var chip = el("div", "sc-chip", "");
+      chip.setAttribute("data-chip", s.action);
+      chip.hidden = true; // покажет renderLimits, если есть бесплатное/бонус
+      btn.appendChild(chip);
+    }
     btn.addEventListener("click", function () { openQuestionSheet(s.key); });
     return btn;
   }
@@ -2361,6 +2534,9 @@
       if (!items || !items.length) return;
       wrap.appendChild(buildSpreadGroup(g, items, manualSpreadCard));
     });
+    // Тот же счётчик/цена в шапках групп, что и на главной: ручной режим
+    // тратит те же суточные лимиты, и прятать их тут было бы враньём.
+    renderLimits(state.me && state.me.limits);
   }
 
   function selectManualSpread(key) {
