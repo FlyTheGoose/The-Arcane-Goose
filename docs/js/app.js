@@ -43,16 +43,15 @@
     cross5: "Крест (5 карт)",
     celtic: "Кельтский крест",
     auto_1: "Карта дня", auto_3: "Три карты", auto_10: "Кельтский крест",
-    manual_1: "Карта дня", manual_3: "Три карты", manual_10: "Крест",
+    manual_1: "Карта дня", manual_3: "Три карты", manual_10: "Кельтский крест",
     daily_auto: "Карта дня", daily_manual: "Карта дня"
   };
   var GROUP_TITLES = {
     daily: "group.daily",
     triple: "group.triple",
-    cross: "group.cross",
-    celtic: "group.celtic"
+    cross: "group.cross"
   };
-  var GROUP_ORDER = ["daily", "triple", "cross", "celtic"];
+  var GROUP_ORDER = ["daily", "triple", "cross"];
 
   // ---- State ----
   var state = {
@@ -1272,7 +1271,16 @@
     var body = el("div", "spread-body");
     var meta = spreadTitle(s);
     body.appendChild(el("div", "spread-name", meta ? meta.name : shortName(s)));
-    body.appendChild(el("div", "spread-desc", meta ? spreadSub(s) : (s.label + " · " + s.n + " " + cardWord(s.n))));
+    // Ранговый замок: кельтский крест виден сразу, но открывается с ранга.
+    // Пишем прямо в подписи, чтобы человек не узнавал об отказе после тапа.
+    var descText;
+    if (s.rank_locked) {
+      descText = T("spread.rank_locked", { title: s.need_title || "" });
+    } else {
+      descText = meta ? spreadSub(s) : (s.label + " · " + s.n + " " + cardWord(s.n));
+    }
+    body.appendChild(el("div", "spread-desc", descText));
+    if (s.rank_locked) btn.classList.add("rank-locked");
     btn.appendChild(body);
     // Справа — что-то одно, чтобы не было двух конкурирующих цифр:
     // есть бесплатный остаток/бонус → только счётчик (зелёный/фиолетовый);
@@ -1285,7 +1293,15 @@
       chip.hidden = true; // покажет renderLimits, если есть бесплатное/бонус
       btn.appendChild(chip);
     }
-    btn.addEventListener("click", function () { openQuestionSheet(s.key); });
+    btn.addEventListener("click", function () {
+      if (s.rank_locked) {
+        // Замок — не ошибка, а прогресс: говорим, какой ранг нужен.
+        haptic("warning");
+        toast(T("spread.rank_locked_toast", { title: s.need_title || "" }));
+        return;
+      }
+      openQuestionSheet(s.key);
+    });
     return btn;
   }
 

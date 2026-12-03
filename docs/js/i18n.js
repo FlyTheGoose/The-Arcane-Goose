@@ -365,6 +365,16 @@
     "spread.cross4.short": { ru: "Крест · 4", en: "Cross · 4", uk: "Хрест · 4" },
     "spread.cross5.short": { ru: "Крест · 5", en: "Cross · 5", uk: "Хрест · 5" },
     "spread.celtic.short": { ru: "Кельтский крест", en: "Celtic Cross", uk: "Кельтський хрест" },
+    "spread.rank_locked": {
+      ru: "Откроется с ранга «{title}»",
+      en: "Unlocks at rank “{title}”",
+      uk: "Відкриється з рангу «{title}»"
+    },
+    "spread.rank_locked_toast": {
+      ru: "Кельтский крест откроется с ранга «{title}»",
+      en: "The Celtic Cross unlocks at rank “{title}”",
+      uk: "Кельтський хрест відкриється з рангу «{title}»"
+    },
 
     // ── Вопрос-шторка ──
     "noauth.title": {

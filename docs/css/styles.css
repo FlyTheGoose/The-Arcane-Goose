@@ -333,6 +333,14 @@ body {
   color: var(--ink); transition: transform 0.15s, border-color 0.15s;
 }
 .spread-card:active { transform: scale(0.98); border-color: var(--gold-deep); }
+/* Кельтский крест до нужного ранга: виден, но приглушён + замок. */
+.spread-card.rank-locked { opacity: 0.62; }
+.spread-card.rank-locked .spread-desc { color: var(--gold-deep); }
+.spread-card.rank-locked .spread-ico::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.35));
+}
+.spread-card.rank-locked .spread-ico { position: relative; }
 .spread-ico {
   width: 34px; height: 34px; flex: none; display: grid; place-items: center;
   font-size: 15px; border-radius: 50%;
