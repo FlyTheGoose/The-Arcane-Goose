@@ -3899,6 +3899,10 @@
     if (q) {
       payBox.appendChild(el("div", "adm-empty", "⚠ На ручном разборе: " + q + " (quarantined/anomaly)"));
     }
+    if (pay.test_count) {
+      payBox.appendChild(el("div", "adm-empty",
+        "🧪 Тестовых оплат: " + pay.test_count + " (★" + (pay.test_stars || 0) + ") — не входят в выручку"));
+    }
     body.appendChild(payBox);
 
 
