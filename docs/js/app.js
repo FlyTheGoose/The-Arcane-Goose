@@ -2622,12 +2622,10 @@
     box.appendChild(track);
 
     var marks = el("div", "wc-marks");
-    var minMark = el("span", "wc-mark wc-mark-min", T("week.progress_min", { n: min }));
-    minMark.style.left = Math.round((min / goal) * 100) + "%";
-    var goalMark = el("span", "wc-mark wc-mark-goal", T("week.progress_goal", { n: goal }));
-    goalMark.style.left = "100%";
-    marks.appendChild(minMark);
-    marks.appendChild(goalMark);
+    marks.appendChild(el("span", "wc-mark wc-mark-min",
+      T("week.progress_min", { n: min })));
+    marks.appendChild(el("span", "wc-mark wc-mark-goal",
+      T("week.progress_goal", { n: goal })));
     box.appendChild(marks);
 
     box.appendChild(el("div", "wc-hint",

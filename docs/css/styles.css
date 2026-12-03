@@ -848,7 +848,8 @@ body {
 .week-card {
   position: relative; overflow: hidden;
   background: var(--panel); border: 1px solid var(--panel-border);
-  border-radius: var(--radius); padding: 15px 17px 16px;
+  border-radius: var(--radius);
+  padding: 15px 17px 15px 21px;
 }
 /* Хлястик темы слева — как у остальных карточек раздела. */
 .week-card::before {
@@ -866,10 +867,12 @@ body {
 .wc-sub { font-size: 12.5px; color: var(--ink-sub); margin-top: 3px; }
 /* Дата-диапазон без шкалы (прошлая неделя, уже забранный итог). */
 .week-card.plain { padding-bottom: 15px; }
-/* Трек шкалы: заполняется по ширине, с мягким свечением. */
+/* Область шкалы: сам трек + подписи-метки ПОД ним. Раньше метки были
+   absolute внутри блока нулевой высоты и налезали на подсказку — теперь
+   это обычный поток: метка в своём ряду, подсказка ниже. */
 .wc-track {
   position: relative; height: 10px; border-radius: 999px; overflow: hidden;
-  margin: 13px 0 22px;
+  margin: 13px 0 0;
   background: rgba(0, 0, 0, 0.34);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
 }
@@ -893,17 +896,29 @@ body {
   0%   { background-position: 160% 0; }
   100% { background-position: -60% 0; }
 }
-.wc-marks { position: relative; height: 0; }
+/* Метки «минимум 5» / «цель 7»: свой ряд под треком, без наложений. */
+.wc-marks {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-top: 6px;
+}
 .wc-mark {
-  position: absolute; top: 2px; transform: translateX(-50%);
-  font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em;
   text-transform: uppercase; white-space: nowrap;
   color: var(--ink-sub);
 }
-.wc-mark-min { color: var(--pending-accent-deep); }
-.wc-mark-goal { transform: translateX(-100%); color: var(--ink-sub); opacity: 0.75; }
+/* Порог — акцентом темы и с точкой-маркером: видно, что это «минимум». */
+.wc-mark-min {
+  display: inline-flex; align-items: center; gap: 5px;
+  color: var(--pending-accent);
+}
+.wc-mark-min::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--pending-accent);
+  box-shadow: 0 0 8px var(--pending-accent-deep);
+}
+.wc-mark-goal { color: var(--ink-sub); opacity: 0.7; }
 .wc-hint {
-  margin-top: 4px; font-size: 12.5px; line-height: 1.5;
+  margin-top: 10px; font-size: 12.5px; line-height: 1.5;
   color: var(--ink-sub);
 }
 .week-card.done .wc-hint { color: var(--gold); }
@@ -1530,13 +1545,15 @@ body {
 /* ── Админ-статистика (M11: карточки в стиле остальных экранов) ── */
 .admin-body { display: flex; flex-direction: column; gap: 14px; padding-bottom: 8px; }
 
-/* Сетка KPI: 2×2 на телефоне, 4 в ряд на широком экране */
+/* Сетка KPI: по 2 в ряд на телефоне; 4 в ряд только когда реально хватает
+   ширины. Раньше порог был 520px, но контентная зона в Telegram WebView уже
+   (минус паддинги) — 4 колонки по ~78px рвали «ПОЛЬЗОВАТЕЛИ» и «125000».
+   auto-fit с минимумом 132px сам решает: 2 колонки на телефоне, 4 на широком. */
 .adm-kpis {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px;
 }
-@media (min-width: 520px) { .adm-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .adm-kpi {
-  position: relative; overflow: hidden;
+  position: relative; overflow: hidden; min-width: 0;
   display: flex; flex-direction: column; gap: 2px;
   padding: 12px 13px; border-radius: var(--radius-sm);
   background: var(--panel); border: 1px solid var(--panel-border);
@@ -1547,13 +1564,18 @@ body {
   pointer-events: none;
 }
 .adm-kpi-ico { font-size: 15px; line-height: 1; opacity: 0.9; }
+/* Число сжимается, а не вылезает: длинные суммы не рвут карточку. */
 .adm-kpi-val {
   font-family: var(--font-display); font-size: 24px; font-weight: 600;
   color: var(--gold); line-height: 1.1; letter-spacing: 0.01em;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
+/* Подпись переносится по словам и не выходит за карточку. */
 .adm-kpi-lbl {
   font-size: 10.5px; color: var(--ink-sub);
   text-transform: uppercase; letter-spacing: 0.06em;
+  line-height: 1.25; overflow-wrap: anywhere;
 }
 
 /* Карточка-секция */
@@ -1586,12 +1608,18 @@ body {
 
 /* Полоски-рейтинги (причины начислений, карты) */
 .adm-reasons, .adm-bars { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
-.adm-reason, .adm-bar-row, .adm-card-row { display: flex; align-items: center; gap: 10px; }
-.adm-reason-name, .adm-bar-lbl { font-size: 12px; color: var(--ink-sub); width: 108px; flex: none; }
+.adm-reason, .adm-bar-row, .adm-card-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* Имя причины сжимается, значение не переносится: раньше длинное «−275000 ·
+   360×» вылезало на 3px за карточку. */
+.adm-reason-name, .adm-bar-lbl {
+  font-size: 12px; color: var(--ink-sub); width: 108px; flex: 0 1 auto;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .adm-bar-lbl { width: 78px; }
 .adm-reason-val, .adm-bar-pct {
   font-size: 12px; font-weight: 700; color: var(--ink);
-  width: 42px; text-align: right; flex: none; font-variant-numeric: tabular-nums;
+  text-align: right; flex: none; font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .adm-track {
   flex: 1; min-width: 0; height: 7px; border-radius: 999px;
