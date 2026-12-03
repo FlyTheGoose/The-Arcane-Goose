@@ -428,7 +428,7 @@
       applyLang(me.language);
       renderDayHero();
       renderRank(me.rank);
-      renderPendingSpread(me.pending_spread);
+      renderPendingSpread(me.pending_spreads || (me.pending_spread ? [me.pending_spread] : []));
       $("#admin-badge").hidden = !me.is_admin;
       updateStars(me.limits);
       applyTextLimits(me);
@@ -1317,28 +1317,117 @@
     return " карт";
   }
 
-  // ---- Неоткрытый расклад: плашка на главной ----
+  // ---- Неоткрытые расклады: плашка / группа «Ждут открытия» ----
   // Расклад оплачен и карты вытянуты, но человек ушёл до переворота. Раньше
-  // он «терялся»: в истории выглядел обычным, а трактовки не было.
-  function renderPendingSpread(p) {
-    var box = $("#pending-spread");
-    if (!box) return;
-    if (!p || !p.id) { box.hidden = true; box.innerHTML = ""; return; }
-    box.hidden = false;
-    box.innerHTML = "";
+  // он «терялся»: в истории выглядел обычным, а трактовки не было. Теперь
+  // бэкенд отдаёт ВСЕ такие расклады (TTL 72 ч), а не только самый свежий:
+  //   • 0  — блок скрыт;
+  //   • 1  — одна компактная карточка с «Открыть»;
+  //   • 2+ — сворачиваемый аккордеон в стиле «ТРИ КАРТЫ» / «КРЕСТЫ»,
+  //          где человек сам выбирает, что открыть.
+  // Цвета берём из переменных темы (noir — золото, violet — фиолет+золото),
+  // без хардкода зелёного.
+  function pendingItems(list) {
+    return (list || []).filter(function (p) { return p && p.id; });
+  }
+
+  // Плашка/карточка одного неоткрытого расклада: акцентный хлястик + точка.
+  function pendingCardNode(p, compact) {
+    var btn = el("button", "pending-spread" + (compact ? " ps-compact" : ""));
+    btn.setAttribute("type", "button");
+    btn.appendChild(el("span", "ps-flag", ""));
     var ico = el("span", "ps-ico", "🃏");
+    ico.setAttribute("aria-hidden", "true");
+    btn.appendChild(ico);
     var main = el("span", "ps-main");
-    main.appendChild(el("span", "ps-label", "Есть неоткрытый расклад"));
+    main.appendChild(el("span", "ps-label",
+      compact ? "Неоткрытый расклад" : "Ждёт открытия"));
     main.appendChild(el("span", "ps-name",
-      (p.label || "Расклад") + " · " + (p.cards_count || 1) + " " + cardWord(p.cards_count || 1)));
-    var cta = el("span", "ps-cta", "Открыть");
-    box.appendChild(ico);
-    box.appendChild(main);
-    box.appendChild(cta);
-    box.onclick = function () {
+      (p.title || p.label || "Расклад") + " · " +
+      (p.cards_count || 1) + " " + cardWord(p.cards_count || 1)));
+    var sub = pendingSub(p);
+    if (sub) main.appendChild(el("span", "ps-sub", sub));
+    btn.appendChild(main);
+    btn.appendChild(el("span", "ps-dot", ""));
+    btn.appendChild(el("span", "ps-cta", "Открыть"));
+    btn.addEventListener("click", function (e) {
+      if (e) e.stopPropagation();
       haptic("light");
       openPendingSpread(p.id);
-    };
+    });
+    return btn;
+  }
+
+  // Подпись, чтобы отличать два одинаковых расклада: превью вопроса, иначе
+  // время создания. Вопрос важнее — по нему человек помнит, что спрашивал.
+  function pendingSub(p) {
+    var q = (p.question || "").trim();
+    if (q) return q;
+    return fmtPendingTime(p.created_at);
+  }
+
+  function fmtPendingTime(raw) {
+    if (!raw) return "";
+    // SQLite CURRENT_TIMESTAMP — «YYYY-MM-DD HH:MM:SS» в UTC.
+    var m = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+    if (!m) return "";
+    var dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+    var now = new Date();
+    var diff = (now.getTime() - dt.getTime()) / 60000;
+    if (diff >= 0 && diff < 60) return "только что";
+    if (diff >= 0 && diff < 24 * 60) return Math.max(1, Math.round(diff / 60)) + " ч назад";
+    try {
+      return dt.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) +
+        ", " + dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    } catch (e) {
+      return m[3] + "." + m[2];
+    }
+  }
+
+  function renderPendingSpread(list) {
+    var box = $("#pending-spread");
+    if (!box) return;
+    var items = pendingItems(list);
+    box.innerHTML = "";
+    box.hidden = !items.length;
+    box.className = "pending-block";
+    delete box.dataset.group;
+    if (!items.length) return;
+
+    if (items.length === 1) {
+      box.appendChild(pendingCardNode(items[0], true));
+      return;
+    }
+
+    // 2+: аккордеон в одном ряду с «ТРИ КАРТЫ» / «КРЕСТЫ» — свёрнут по умолчанию,
+    // человек сам раскрывает и выбирает, что открыть.
+    var group = el("div", "spread-group pending-group collapsed");
+    group.setAttribute("data-group", "pending");
+    var head = el("button", "group-head");
+    head.setAttribute("type", "button");
+    head.setAttribute("aria-expanded", "false");
+    var main = el("div", "group-head-main");
+    main.appendChild(el("div", "group-glyph ps-head-glyph", "🃏"));
+    main.appendChild(el("span", "group-title", "Ждут открытия"));
+    main.appendChild(el("span", "group-count", String(items.length)));
+    head.appendChild(main);
+    var side = el("div", "group-head-side");
+    side.appendChild(el("span", "ps-dot", ""));
+    side.appendChild(el("span", "group-chevron", "\u203a"));
+    head.appendChild(side);
+
+    var psSpreads = el("div", "spreads group-list ps-list");
+    items.forEach(function (p) { psSpreads.appendChild(pendingCardNode(p, false)); });
+
+    head.addEventListener("click", function () {
+      var willCollapse = !group.classList.contains("collapsed");
+      group.classList.toggle("collapsed");
+      head.setAttribute("aria-expanded", willCollapse ? "false" : "true");
+      haptic("light");
+    });
+    group.appendChild(head);
+    group.appendChild(psSpreads);
+    box.appendChild(group);
   }
 
   function openPendingSpread(id) {
@@ -2483,17 +2572,31 @@
   function closeCardView() { var m = $("#cardview"); if (m) m.hidden = true; }
 
   // ---- Week ----
+  // Два разных состояния одного экрана (ТЗ Этап 2):
+  //   1) Пн–Ср и за прошлую неделю >= 5 карт — показываем именно ПРОШЛУЮ неделю
+  //      с её датами, счётом, дедлайном и CTA (получить / купить);
+  //   2) иначе — прогресс ТЕКУЩЕЙ недели и «Итог откроется в понедельник».
+  // Всю календарную логику считает сервер (/api/week): фронт не угадывает
+  // день недели и не решает, открыто ли окно.
   function loadWeekBanner() {
     apiFetch("/api/week").then(function (w) {
       var banner = $("#week-banner");
       banner.hidden = false;
       syncPairLayout(banner);
       var goal = w.goal_days || 7;
-      $("#week-desc").textContent = w.claimed
-        ? "Итог недели готов"
-        : "Дней с картой: " + w.distinct_days + "/" + goal + (w.can_claim ? " · итог готов ✨" : "");
-      var pct = Math.min(100, Math.round((w.distinct_days / goal) * 100));
-      $("#week-bar").style.width = (w.claimed ? 100 : pct) + "%";
+      var desc;
+      if (w.claimable_week && w.claimed) {
+        desc = "Итог недели готов · " + (w.claimable_label || "");
+      } else if (w.claimable_week && w.threshold_met_previous) {
+        desc = (w.claimable_label || "") + " · " + w.previous_count + "/7 · итог ждёт ✨";
+      } else {
+        desc = "Дней с картой: " + w.current_count + "/" + goal +
+          (w.claimable_week && !w.threshold_met_previous ? "" : "");
+      }
+      $("#week-desc").textContent = desc;
+      var done = w.claimed ? 1 : (w.current_count / goal);
+      var pct = Math.min(100, Math.round(done * 100));
+      $("#week-bar").style.width = pct + "%";
     }).catch(function () {
       syncPairLayout($("#week-banner"));
     });
@@ -2505,6 +2608,80 @@
     if (pair && banner) pair.classList.toggle("pair-single", !!banner.hidden);
   }
 
+  // Карточка-заголовок недели: даты и счёт. Ровно 7 дней включительно
+  // (`04.10 – 10.10`) — диапазон приходит с сервера, фронт его не склеивает.
+  function weekHeadBlock(label, count, minDays, extraClass) {
+    var box = el("div", "week-head" + (extraClass ? " " + extraClass : ""));
+    box.appendChild(el("div", "week-head-title", label || ""));
+    if (count != null) {
+      box.appendChild(el("div", "week-head-count",
+        count + " из 7 карт" + (count >= minDays ? " · хватает для итога" : "")));
+    }
+    return box;
+  }
+
+  // Универсальная кнопка оплаты итога: подпись и действие всегда совпадают.
+  function weekPurchaseButton(w, onDone) {
+    var priceCoins = w.price_coins || 0;
+    var priceStars = w.price_stars || 0;
+    var coinsOn = !!(state.coins && state.coins.active);
+    var bal = coinsBalance();
+    var canCoins = coinsOn && priceCoins > 0 && bal >= priceCoins;
+    var wrap = el("div", "week-actions");
+
+    var btn = el("button", "btn-premium week-cta");
+    btn.innerHTML = canCoins
+      ? '<span class="bp-ico">🌾</span><span class="bp-label">Получить итог</span>' +
+        '<span class="bp-price">за ' + priceCoins + ' 🌾 · баланс ' + bal + ' 🌾</span>'
+      : '<span class="bp-ico">⭐</span><span class="bp-label">Получить итог</span>' +
+        '<span class="bp-price">за ' + priceStars + ' ⭐</span>';
+    btn.onclick = function () {
+      // Основная кнопка делает РОВНО то, что написано: зёрна → redeem,
+      // звёзды → инвойс. Молчаливого списания нет.
+      if (canCoins) weekRedeem(w, onDone);
+      else weekPayStars(w, onDone);
+    };
+    wrap.appendChild(btn);
+
+    if (canCoins) {
+      var alt = el("button", "q-sheet-alt", "или оплатить " + priceStars + " ⭐");
+      alt.onclick = function () { weekPayStars(w, onDone); };
+      wrap.appendChild(alt);
+    } else if (coinsOn && priceCoins > 0) {
+      var need = Math.max(0, priceCoins - bal);
+      wrap.appendChild(el("div", "week-locked-note",
+        "не хватает " + need + " 🌾 — можно оплатить звёздами"));
+    }
+    return wrap;
+  }
+
+  function weekRedeem(w, onDone) {
+    overlay(true, "Открываю итог недели…");
+    apiFetch("/api/week/redeem", { method: "POST", body: { week: w.claimable_week } })
+      .then(function () {
+        overlay(false); haptic("success");
+        if (onDone) onDone();
+      })
+      .catch(function (err) {
+        overlay(false);
+        if (err.status === 402) {
+          var d = err.detail || {};
+          toast("Не хватает зёрен: нужно " + (d.price || w.price_coins) + " 🌾.", "err");
+        } else if (err.status === 409) {
+          toast("Окно итога уже закрыто — смотри текущую неделю.");
+          if (onDone) onDone();
+        } else {
+          handleError(err);
+        }
+      });
+  }
+
+  function weekPayStars(w, onDone) {
+    startPurchase("weekly:" + w.claimable_week, function () {
+      if (onDone) onDone();
+    });
+  }
+
   function loadWeek() {
     var seq = navSeq;
     var body = $("#week-body");
@@ -2512,30 +2689,68 @@
     apiFetch("/api/week").then(function (w) {
       if (seq !== navSeq) return;
       body.innerHTML = "";
-      var info = el("div", "week-summary");
-      if (w.claimed) {
+
+      // 1) Прошлая неделя в окне догона и итог уже забран → перечитать.
+      if (w.claimable_week && w.claimed) {
+        body.appendChild(weekHeadBlock(w.claimable_label, w.previous_count, w.min_days));
+        var info = el("div", "week-summary");
         info.textContent = w.summary || "Итог недели уже получен.";
         body.appendChild(info);
-        body.appendChild(el("div", "week-locked-note", "Итог выдаётся один раз в неделю и не перетрактовывается."));
+        body.appendChild(el("div", "week-locked-note",
+          "Итог выдаётся один раз в неделю и не перетрактовывается."));
+        body.appendChild(el("div", "week-section-label", "Эта неделя"));
+        body.appendChild(weekHeadBlock(w.current_label, w.current_count, w.min_days));
+        body.appendChild(el("div", "week-locked-note",
+          "Собрано " + w.current_count + " из 5 карт. Итог откроется в понедельник."));
         return;
       }
-      var goal2 = w.goal_days || 7;
-      info.textContent = "Карта дня отмечена в " + w.distinct_days + " из " + goal2 + " дней этой недели (для итога хватит " + w.min_days + ").";
-      body.appendChild(info);
+
+      // 2) Прошлая неделя доступна (Пн–Ср) и карт хватает.
+      if (w.claimable_week && w.threshold_met_previous) {
+        body.appendChild(weekHeadBlock(w.claimable_label, w.previous_count, w.min_days));
+        body.appendChild(el("div", "week-deadline",
+          "Доступно " + (w.grace_deadline || "до среды 23:59") + "."));
+
+        if (w.unlocked) {
+          // Бесплатные попытки / Premium / уже куплено.
+          var hint = w.is_premium
+            ? "Входит в Premium."
+            : (w.free_claims_left > 0
+                ? "Бесплатных итогов осталось: " + w.free_claims_left + "."
+                : "Доступ уже открыт.");
+          body.appendChild(el("div", "week-locked-note", hint));
+          var getBtn = el("button", "btn-premium week-cta");
+          getBtn.innerHTML = '<span class="bp-ico">🌙</span>' +
+            '<span class="bp-label">Получить итог</span><span class="bp-price">бесплатно</span>';
+          getBtn.onclick = function () { claimWeek(); };
+          body.appendChild(getBtn);
+        } else {
+          body.appendChild(weekPurchaseButton(w, loadWeek));
+        }
+
+        body.appendChild(el("div", "week-section-label", "Эта неделя"));
+        body.appendChild(weekHeadBlock(w.current_label, w.current_count, w.min_days));
+        return;
+      }
+
+      // 3) Окно закрыто / нет 5 карт: текущая неделя + спокойная строка.
+      body.appendChild(weekHeadBlock(w.current_label, w.current_count, w.min_days));
+      body.appendChild(el("div", "week-locked-note",
+        "Собрано " + w.current_count + " из " + w.min_days +
+        " карт. Итог откроется в понедельник."));
+      if (w.grace_open && w.previous_count > 0 && !w.threshold_met_previous) {
+        // Пн–Ср, но на прошлой неделе не хватило — без чувства вины.
+        body.appendChild(el("div", "week-info-line",
+          "На прошлой неделе (" + w.previous_label + ") было " +
+          w.previous_count + "/7 карт — для итога нужно минимум " + w.min_days + "."));
+      }
       var wi = w.info || {};
       if (wi.model) {
-        // Модель и условия — честно и без несуществующей кнопки «купить итог».
-        var facts = el("div", "week-locked-note");
-        facts.textContent = "Модель: " + wi.model +
-          " · трактовка бесплатна " + (wi.free_limit || 2) + " раза за всё время, дальше входит в Premium.";
-        body.appendChild(facts);
+        body.appendChild(el("div", "week-locked-note",
+          "Модель: " + wi.model + " · первый " + (wi.free_limit || 2) +
+          " итога — бесплатно, дальше входит в Premium или " +
+          (wi.price_stars || 10) + " ⭐ / " + (wi.price_coins || 50) + " 🌾."));
       }
-      var btn = el("button", "btn-premium");
-      btn.innerHTML = '<span class="bp-ico">🌙</span><span class="bp-label">Получить итог недели</span>';
-      btn.disabled = !w.can_claim;
-      btn.onclick = function () { claimWeek(); };
-      body.appendChild(btn);
-      if (!w.can_claim) body.appendChild(el("div", "week-locked-note", "Итог откроется, когда наберётся " + w.min_days + " дней с картой дня (больше — точнее). Выдаётся один раз."));
     }).catch(handleError);
   }
 
@@ -2545,8 +2760,9 @@
       overlay(false); haptic("success"); loadWeek(); loadWeekBanner();
     }).catch(function (err) {
       overlay(false);
-      if (err.status === 409) { toast("Итог уже получен на этой неделе."); loadWeek(); }
-      else if (err.status === 400) toast("Пока мало дней с картой дня.");
+      if (err.status === 409) { toast("Итог уже получен или окно закрылось."); loadWeek(); }
+      else if (err.status === 400) toast("За эту неделю не хватает карт для итога.");
+      else if (err.status === 402) { toast("Бесплатные итоги закончились."); loadWeek(); }
       else handleError(err);
     });
   }
@@ -3546,6 +3762,37 @@
     top.appendChild(kpi("🎁", "Welcome выдан", wallet.welcome_grants || 0));
     body.appendChild(top);
 
+    // ── Удержание: 5+ дней активности ───────────────────────────────
+    var ret = res.retention || {};
+    var rbox = el("div", "adm-card");
+    rbox.appendChild(el("div", "adm-h", "🔥 Активные пользователи · " + (ret.window_days || 5) + " дн."));
+    var rrow = el("div", "adm-wallet");
+    rrow.appendChild(wstat("Активные", ret.active_users || 0));
+    rrow.appendChild(wstat("Ядро 5+", ret.core_5plus || 0, "in"));
+    rrow.appendChild(wstat("3–4 дня", ret.returning_3_4 || 0));
+    rbox.appendChild(rrow);
+    var hist = ret.histogram || [];
+    if (hist.length) {
+      var hmax = 1;
+      hist.forEach(function (h) { if ((h.users || 0) > hmax) hmax = h.users; });
+      var hlist = el("div", "adm-reasons");
+      hist.forEach(function (h) {
+        var row = el("div", "adm-reason");
+        row.appendChild(el("span", "adm-reason-name", h.days + " дн."));
+        var track = el("div", "adm-track");
+        var fill = el("div", "adm-fill");
+        fill.style.width = Math.round(100 * (h.users || 0) / hmax) + "%";
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el("span", "adm-reason-val", String(h.users || 0)));
+        hlist.appendChild(row);
+      });
+      rbox.appendChild(hlist);
+    } else {
+      rbox.appendChild(el("div", "adm-empty", "Пока нет данных об активности."));
+    }
+    body.appendChild(rbox);
+
     // ── Кошелёк ─────────────────────────────────────────────────────
     var wbox = el("div", "adm-card");
     wbox.appendChild(el("div", "adm-h", "🌾 Экономика зёрен"));
@@ -3562,6 +3809,7 @@
     wbox.appendChild(wrow);
     var reasons = wallet.by_reason || [];
     if (reasons.length) {
+      wbox.appendChild(el("div", "adm-sub", "Откуда приходят зёрна"));
       var rlist = el("div", "adm-reasons");
       var maxReason = reasons[0].amount || 1;
       reasons.forEach(function (r) {
@@ -3577,7 +3825,82 @@
       });
       wbox.appendChild(rlist);
     }
+    // Куда зёрна уходят: разбивка списаний по причине.
+    var spending = res.coin_spending || [];
+    if (spending.length) {
+      wbox.appendChild(el("div", "adm-sub", "Куда уходят зёрна"));
+      var slist = el("div", "adm-reasons");
+      var maxSpend = spending[0].amount || 1;
+      spending.forEach(function (r) {
+        var row = el("div", "adm-reason");
+        row.appendChild(el("span", "adm-reason-name", ADMIN_REASON_NAMES[r.reason] || r.reason));
+        var track = el("div", "adm-track");
+        var fill = el("div", "adm-fill bad");
+        fill.style.width = Math.round(100 * r.amount / maxSpend) + "%";
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el("span", "adm-reason-val", "−" + r.amount + " · " + r.ops + "×"));
+        slist.appendChild(row);
+      });
+      wbox.appendChild(slist);
+    }
+    // Что чаще покупают за зёрна (по типу расклада).
+    var actions = res.coin_actions || [];
+    if (actions.length) {
+      wbox.appendChild(el("div", "adm-sub", "Покупки за зёрна по раскладам"));
+      var alist = el("div", "adm-reasons");
+      var maxAct = actions[0].amount || 1;
+      actions.forEach(function (r) {
+        var row = el("div", "adm-reason");
+        row.appendChild(el("span", "adm-reason-name", ADMIN_SPREAD_NAMES[r.ref] || r.ref));
+        var track = el("div", "adm-track");
+        var fill = el("div", "adm-fill");
+        fill.style.width = Math.round(100 * r.amount / maxAct) + "%";
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el("span", "adm-reason-val", r.amount + " · " + r.ops + "×"));
+        alist.appendChild(row);
+      });
+      wbox.appendChild(alist);
+    }
     body.appendChild(wbox);
+
+    // ── Продажи за Telegram Stars ───────────────────────────────────
+    var pay = res.payments || {};
+    var payBox = el("div", "adm-card");
+    payBox.appendChild(el("div", "adm-h", "⭐ Продажи за Stars"));
+    var prow = el("div", "adm-wallet");
+    prow.appendChild(wstat("Выручка", "★" + (pay.total_stars || 0), "in"));
+    prow.appendChild(wstat("Платежей", pay.total_count || 0));
+    prow.appendChild(wstat("Плательщиков", pay.payers || 0));
+    payBox.appendChild(prow);
+    var byProd = pay.by_product || [];
+    if (byProd.length) {
+      var plist = el("div", "adm-reasons");
+      var maxStars = (byProd[0] && byProd[0].stars) || 1;
+      byProd.forEach(function (p) {
+        var row = el("div", "adm-reason");
+        var label = ADMIN_PRODUCT_NAMES[p.kind] || p.kind || p.product;
+        row.appendChild(el("span", "adm-reason-name", label));
+        var track = el("div", "adm-track");
+        var fill = el("div", "adm-fill ok");
+        fill.style.width = Math.round(100 * (p.stars || 0) / maxStars) + "%";
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el("span", "adm-reason-val", "★" + (p.stars || 0) + " · " + (p.count || 0) + "×"));
+        plist.appendChild(row);
+      });
+      payBox.appendChild(plist);
+    } else {
+      payBox.appendChild(el("div", "adm-empty", "Платежей за Stars пока не было."));
+    }
+    var statuses = pay.by_status || {};
+    var q = (statuses.quarantined || 0) + (statuses.anomaly || 0);
+    if (q) {
+      payBox.appendChild(el("div", "adm-empty", "⚠ На ручном разборе: " + q + " (quarantined/anomaly)"));
+    }
+    body.appendChild(payBox);
+
 
     // ── Совпадения карты дня ────────────────────────────────────────
     var fbBox = el("div", "adm-card");
@@ -3633,6 +3956,30 @@
     reward: "Ручной подарок",
     refund: "Возврат",
     redeem: "Покупка расклада",
+    deep: "Глубокий разбор",
+    chat: "Диалог",
+    weekly: "Итог недели",
+    deck: "Колода",
+    interpreter: "Трактователь",
+    spend: "Списание",
+  };
+
+  var ADMIN_SPREAD_NAMES = {
+    spread_one: "Одна карта",
+    spread_three: "Три карты",
+    spread_cross4: "Крест 4",
+    spread_cross5: "Крест 5",
+    spread_single: "Карта дня",
+  };
+
+  var ADMIN_PRODUCT_NAMES = {
+    premium_sub: "Подписка Premium",
+    extra: "Доп. расклад",
+    deep: "Глубокий разбор",
+    chat: "Диалог",
+    deck: "Колода",
+    interpreter: "Трактователь",
+    weekly: "Итог недели",
   };
 
   // ---- Utils ----

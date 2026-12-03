@@ -579,33 +579,99 @@ body {
   gap: 2px; font-size: 11px; color: var(--ink-sub); line-height: 1.25;
 }
 .spread-price b { color: var(--gold); font-size: 12px; font-weight: 700; }
-/* ---- Неоткрытый расклад: плашка на главной ----
-   Мягкая, но заметная: не спорит с hero карты дня, но сразу отвечает на
-   «а куда делся мой оплаченный расклад». */
+/* ---- Неоткрытый расклад: плашка / группа «Ждут открытия» ----
+   Цвета — ТОЛЬКО из переменных темы: в нуаре это золото, в фиолете —
+   фиолетово-золотая пара. Зелёный --grant здесь не используется: акцент
+   неоткрытого расклада должен быть фирменным, а не «подарочным». */
+.pending-block { margin: 0 0 10px; }
+.pending-block[hidden] { display: none; }
 .pending-spread {
+  position: relative;
   display: flex; align-items: center; gap: 11px; width: 100%;
-  margin: 0 0 10px; padding: 11px 13px; text-align: left; cursor: pointer;
+  margin: 0; padding: 12px 13px 12px 20px; text-align: left; cursor: pointer;
   border-radius: var(--radius);
-  border: 1px solid var(--grant-border);
-  background: var(--grant-bg);
+  border: 1px solid var(--line-strong);
+  background:
+    linear-gradient(100deg, var(--tint), transparent 62%),
+    var(--panel);
   color: var(--ink);
+  transition: transform 0.15s, border-color 0.15s;
+  overflow: hidden;
 }
-.pending-spread:active { transform: scale(0.99); }
+.pending-spread::after {
+  /* мягкое свечение под хлястиком — роднит плашку с hero */
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 64px;
+  background: radial-gradient(60% 90% at 0% 50%, var(--glow), transparent 70%);
+  pointer-events: none;
+}
+.pending-spread:active { transform: scale(0.99); border-color: var(--gold); }
+/* Акцентный «хлястик»: яркая полоска слева, как у аккордеонов, но заметнее.
+   У группы хлястик живёт на шапке (.group-head::before), поэтому здесь
+   у карточек внутри группы он тоньше. */
+.ps-flag {
+  position: absolute; left: 0; top: 12%; bottom: 12%; width: 4px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, var(--gold) 0%, var(--gold-deep) 100%);
+  box-shadow: 0 0 12px var(--gold-deep);
+  pointer-events: none;
+}
 .ps-ico { font-size: 20px; line-height: 1; flex: none; }
-.ps-main { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.ps-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .ps-label {
   font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.07em;
-  color: var(--grant);
+  color: var(--gold);
 }
 .ps-name {
   font-family: var(--font-display); font-size: 15px; color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.ps-sub {
+  font-size: 11.5px; color: var(--ink-sub); line-height: 1.35;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .ps-cta {
-  flex: none; font-size: 11px; font-weight: 800; color: var(--grant);
-  border: 1px solid var(--grant-border); border-radius: 999px;
+  flex: none; font-size: 11px; font-weight: 800; color: var(--gold);
+  border: 1px solid var(--line-strong); border-radius: 999px;
   padding: 5px 10px; white-space: nowrap;
 }
+/* Контрастная точка-бейдж: пульсирует мягко, не превращаясь в мигалку. */
+.ps-dot {
+  flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 0 var(--glow);
+  animation: ps-pulse 2.4s ease-out infinite;
+}
+@keyframes ps-pulse {
+  0%   { box-shadow: 0 0 0 0 var(--glow); }
+  70%  { box-shadow: 0 0 0 7px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-dot { animation: none; box-shadow: 0 0 6px var(--gold-deep); }
+}
+
+/* Группа «Ждут открытия»: шапка как у «ТРИ КАРТЫ» / «КРЕСТЫ». */
+.pending-group .group-head::before {
+  background: linear-gradient(180deg, var(--gold) 0%, var(--gold-deep) 100%);
+  width: 4px;
+  box-shadow: 0 0 10px var(--gold-deep);
+}
+.pending-group .ps-head-glyph {
+  color: var(--gold);
+  border-color: var(--line-strong);
+  background: radial-gradient(circle at 30% 30%, var(--tint), transparent 70%);
+}
+.pending-group .group-count {
+  color: var(--gold);
+  background: var(--tint);
+  border: 1px solid var(--line);
+}
+.ps-list { gap: 8px; }
+.ps-list .pending-spread { padding: 11px 13px 11px 18px; }
+.ps-list .ps-flag { width: 3px; box-shadow: 0 0 8px var(--gold-deep); }
+.ps-list .ps-cta { padding: 4px 9px; }
+.ps-compact .ps-ico { font-size: 19px; }
 
 /* Бейдж «Не открыт» в истории */
 .hist-pending {
@@ -737,6 +803,35 @@ body {
 .week-body { display: flex; flex-direction: column; gap: 14px; }
 .week-summary { background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius); padding: 16px; white-space: pre-wrap; line-height: 1.6; font-size: 14.5px; }
 .week-locked-note { font-size: 12.5px; color: var(--ink-sub); text-align: center; }
+.week-info-line {
+  font-size: 12.5px; color: var(--ink-sub); text-align: center; line-height: 1.5;
+  padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--tint); border: 1px solid var(--line);
+}
+/* Заголовок недели: даты ровно Пн–Вс и счёт карт. */
+.week-head {
+  background: var(--panel); border: 1px solid var(--panel-border);
+  border-radius: var(--radius); padding: 14px 16px; position: relative;
+}
+.week-head::before {
+  content: ''; position: absolute; left: 0; top: 16%; bottom: 16%; width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--gold) 0%, var(--gold-deep) 100%);
+}
+.week-head-title {
+  font-family: var(--font-display); font-size: 17px; color: var(--gold);
+}
+.week-head-count { font-size: 12.5px; color: var(--ink-sub); margin-top: 2px; }
+.week-deadline {
+  font-size: 12.5px; color: var(--gold); text-align: center;
+  border: 1px solid var(--line-strong); border-radius: 999px;
+  padding: 5px 12px; align-self: center;
+}
+.week-section-label {
+  font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--ink-sub); margin-top: 6px;
+}
+.week-actions { display: flex; flex-direction: column; gap: 4px; }
 
 /* ---- Settings ---- */
 .set-group { background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius); padding: 15px; margin-bottom: 12px; }
@@ -1379,6 +1474,11 @@ body {
   text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 12px;
 }
 .adm-empty { font-size: 12.5px; color: var(--ink-sub); opacity: 0.75; }
+.adm-sub {
+  font-size: 10.5px; font-weight: 700; color: var(--ink-sub);
+  text-transform: uppercase; letter-spacing: 0.06em;
+  margin: 14px 0 -2px; opacity: 0.7;
+}
 
 /* Кошелёк */
 .adm-wallet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
