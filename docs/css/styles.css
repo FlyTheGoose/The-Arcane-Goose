@@ -516,6 +516,36 @@ body {
   touch-action: none; -webkit-user-select: none; user-select: none;
 }
 .ritual-layer canvas { display: block; width: 100%; height: 100%; }
+
+/* ---- Сцена ручного расклада (как в авто-режиме) ---- */
+/* Подложка занимает всё, кроме нижнего таббара: человек не заперт в ритуале —
+   уход на другой экран отменяет запрос и сцену, как и в авто-режиме. */
+.ritual-stage {
+  position: absolute; z-index: 19;
+  top: 0; left: 0; right: 0;
+  bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px 16px;
+  background: rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  transition: opacity 0.4s ease;
+}
+.ritual-stage.closing { opacity: 0; }
+.ritual-stage-box {
+  position: relative;
+  width: 100%; max-width: 420px;
+  height: min(58vh, 360px);
+  border-radius: var(--radius);
+  border: 1px solid var(--panel-border);
+  background: rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+.ritual-stage-status {
+  position: absolute; left: 0; right: 0; bottom: 12px; z-index: 3;
+  text-align: center; padding: 0 16px;
+  font-size: 13px; color: var(--ink-sub); font-style: italic;
+  pointer-events: none;
+}
 .interp-status {
   position: relative; z-index: 3;
   color: var(--ink-sub); font-style: italic;
@@ -1713,9 +1743,10 @@ body {
   40%           { opacity: 1;   transform: translateY(-4px) scale(1); }
 }
 
-/* ---- Звёздная пыль на главном экране ---- */
-#screen-home { position: relative; }
-#screen-home > *:not(.stardust) { position: relative; z-index: 1; }
+/* ---- Звёздная пыль на всех экранах ---- */
+/* Слой один на весь app (см. #stardust в index.html): он лежит над фоном, но
+   под .scroll, поэтому пыль видна на главной, ручном, календаре, истории —
+   везде, а контент экранов остаётся читаемым и кликабельным. */
 .stardust {
   position: absolute; inset: 0; overflow: hidden;
   pointer-events: none; z-index: 0;

@@ -191,13 +191,14 @@
   }
 
   // ---- Navigation ----
-  // Звёздная пыль на главном экране — лёгкий CSS-слой из мерцающих частиц.
+  // Звёздная пыль — лёгкий CSS-слой из мерцающих частиц. Слой один на весь
+  // app (#stardust в index.html), поэтому пыль видна на каждом экране, а не
+  // только на главной. Частиц чуть больше, чем на одном экране: на длинных
+  // списках (история, коллекция) поле не должно выглядеть пустым.
   function initStardust() {
-    var home = document.getElementById("screen-home");
-    if (!home || home.querySelector(".stardust")) return;
-    var layer = document.createElement("div");
-    layer.className = "stardust";
-    for (var i = 0; i < 24; i++) {
+    var layer = document.getElementById("stardust");
+    if (!layer || layer.querySelector(".dust")) return;
+    for (var i = 0; i < 34; i++) {
       var s = document.createElement("span");
       s.className = "dust";
       s.style.left = (Math.random() * 100).toFixed(2) + "%";
@@ -210,12 +211,19 @@
       s.style.height = sz + "px";
       layer.appendChild(s);
     }
-    home.insertBefore(layer, home.firstChild);
   }
 
-  function showScreen(name) {
+  function showScreen(name, opts) {
+    opts = opts || {};
     // Новый экран = новая эпоха: отменяем всё, что тикало или ждало сеть на
     // прежнем, и инвалидируем ещё не пришедшие ответы (они проверяют navSeq).
+    // Ритуальная сцена тоже принадлежит экрану: без этого canvas продолжал бы
+    // крутиться в скрытой секции и жечь батарею.
+    // keepRitual — ручной расклад: сцену колоды гасим отдельно, с фейдом.
+    if (!opts.keepRitual) {
+      try { stopRitual(); } catch (e) {}
+      try { closeManualRitual(); } catch (e) {}
+    }
     navSeq++;
     releaseScreenResources();
     $all(".screen").forEach(function (s) { s.classList.remove("active"); });
@@ -1698,8 +1706,10 @@
       var slot = cardSlot(card, i, cur, opts);
       if (cur.type === "cross4") slot.style.gridArea = CROSS4_AREAS[i] || "";
       if (cur.type === "cross5") slot.style.gridArea = CROSS5_AREAS[i] || "";
-      // Анимация раздачи: карты «вылетают» и ложатся поочерёдно (только при свежем раскладе).
-      if (!opts.done) {
+      // Анимация раздачи: карты «вылетают» и ложатся поочерёдно. При свежем
+      // раскладе и при ручном (deal: true) — там карты уже открыты, но появиться
+      // они должны так же, как после ритуала, а не «прыгнуть» на экран.
+      if (!opts.done || opts.deal) {
         slot.classList.add("dealing");
         slot.style.animationDelay = (i * 0.14).toFixed(2) + "s";
       }
@@ -1830,6 +1840,9 @@
   function maybeInterpret() {
     var cur = state.current;
     if (!cur || cur.done || cur.interpreting) return;
+    // Ручной расклад: трактовка уже пришла вместе с картами, автопереворот
+    // раскрывает их сам — второй запрос к LLM здесь был бы двойной оплатой.
+    if (cur.manual) return;
     if (revealedCount(cur) < cur.cards.length) return;
     cur.interpreting = true;
     $("#table-hint").hidden = true;
@@ -3362,27 +3375,156 @@
     renderManualSlots();
   }
 
+  // ---- Сцена ручного расклада ----
+  // Раньше ручной режим показывал только спиннер «Готовлю расклад…». Теперь
+  // здесь та же сцена колоды, что и в авто: тасовка, пыль, сброс. Сцена живёт
+  // в отдельной полноэкранной подложке (#ritual-stage), потому что ручной
+  // экран — это форма выбора карт, а не зона трактовки.
+  var manualStageTimers = [];
+
+  function manualStageReady() {
+    var stage = $("#ritual-stage");
+    if (!stage || !$("#ritual-stage-box")) return false;
+    stage.hidden = false;
+    var status = $("#ritual-stage-status");
+    if (status) {
+      status.textContent = (trList("ui.ritual_status") || RITUAL_STATUS)[0];
+    }
+    return true;
+  }
+
+  function startManualRitual(cur) {
+    clearRitualStatus();
+    manualStageTimers.forEach(function (t) { clearTimeout(t); });
+    manualStageTimers = [];
+    // При «уменьшении движения» сцена не рисует ни одного кадра — пустая
+    // подложка выглядела бы поломкой, поэтому остаётся обычная плашка.
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    if (!window.Ritual || !manualStageReady()) return false;
+    var back = state.backUrl || (cur.cards && cur.cards[0] && cur.cards[0].back) || "";
+    // Если рубашка ещё не подгрузилась из /api/me, сцена не должна рисовать
+    // пустые чёрные прямоугольники: просим дефолтную рубашку колоды напрямую.
+    if (!back && state.me && state.me.deck) back = "/api/card-back/" + state.me.deck;
+    try {
+      Ritual.start($("#ritual-stage-box"), {
+        type: cur.type, backUrl: back ? (API + back) : ""
+      });
+    } catch (e) { $("#ritual-stage").hidden = true; return false; }
+    var status = $("#ritual-stage-status");
+    manualStageTimers.push(setTimeout(function () {
+      if (status) status.textContent = (trList("ui.ritual_status") || RITUAL_STATUS)[1];
+    }, 7000));
+    manualStageTimers.push(setTimeout(function () {
+      if (status) status.textContent = (trList("ui.ritual_status") || RITUAL_STATUS)[2];
+    }, 18000));
+    return true;
+  }
+
+  function finishManualRitual(done) {
+    manualStageTimers.forEach(function (t) { clearTimeout(t); });
+    manualStageTimers = [];
+    if (!window.Ritual || !Ritual.active()) { closeManualRitual(); done(); return; }
+    Ritual.finish(function () {
+      // Сброс колоды доигран. Сначала отдаём стол (он под подложкой) и запускаем
+      // раздачу карт, затем плавно гасим сцену — без резкого «прыжка» на экран.
+      done();
+      var stage = $("#ritual-stage");
+      if (stage) { stage.classList.add("closing"); stage.hidden = false; }
+      setTimeout(function () {
+        if (stage) { stage.hidden = true; stage.classList.remove("closing"); }
+        if (window.Ritual) { try { Ritual.stop(); } catch (e) {} }
+      }, 420);
+    });
+  }
+
+  function closeManualRitual() {
+    manualStageTimers.forEach(function (t) { clearTimeout(t); });
+    manualStageTimers = [];
+    if (window.Ritual) { try { Ritual.stop(); } catch (e) {} }
+    var stage = $("#ritual-stage");
+    if (stage) { stage.hidden = true; stage.classList.remove("closing"); }
+  }
+
+  // Автопереворот ручного расклада: карты уже известны, поэтому после сцены
+  // они ложатся рубашкой вверх и раскрываются по одной — тот же ритм, что и
+  // при ручном тапе в авто-режиме. Трактовка приходит вместе с картами, так
+  // что LLM повторно не зовём. Тап по карте по-прежнему раскрывает досрочно.
+  function autoRevealManual(cur) {
+    if (!cur || !cur.manual) return;
+    var row = $("#table-cards");
+    var cards = cur.cards || [];
+    var step = 380;
+    cards.forEach(function (card, i) {
+      trackTimer(setTimeout(function () {
+        if (state.current !== cur || !cur.manual) return;
+        cur.revealed[i] = true;
+        var slot = row.children[i];
+        if (slot) {
+          var tc = slot.querySelector(".tcard");
+          if (tc) tc.classList.add("revealed");
+          var nameEl = slot.querySelector(".slot-name");
+          if (nameEl) nameEl.textContent = card.name || "";
+        }
+        haptic("light");
+        if (i === cards.length - 1) {
+          trackTimer(setTimeout(function () {
+            if (state.current !== cur) return;
+            cur.done = true;
+            cur.interpreting = false;
+            $("#interp-wrap").hidden = false;
+            showInterpretation(cur.interpretation || "", { animate: true });
+            showChatHint(cur);
+          }, step + 260));
+        }
+      }, 700 + i * step));
+    });
+  }
+
   function submitManual() {
     if (!manualState) return;
     if (!manualState.cards.every(function (c) { return !!c; })) { toast(T("manual.choose_all")); return; }
     var cards = manualState.cards.map(function (c) { return { id: c.id, reversed: !!c.reversed }; });
     var q = ($("#manual-q").value || "").trim() || null;
-    overlay(true, T("manual.overlay_reading"));
+    haptic("medium");
+    // Карты уже известны, поэтому сцена — только тасовка: карты рубашкой вверх,
+    // как в авто-режиме, а лицо откроется сразу с трактовкой. Число карт берём
+    // из меты расклада — у тройки и крестов своя сцена и своя тасовка, а не
+    // одиночная «idle»-карта.
+    var nCards = Math.max(1, (manualState.meta && manualState.meta.n) || 1);
+    var stageCards = [];
+    for (var si = 0; si < nCards; si++) stageCards.push({ back: state.backUrl || null });
+    var previewCur = { type: manualState.type, cards: stageCards };
+    var hadStage = startManualRitual(previewCur);
+    if (!hadStage) overlay(true, T("manual.overlay_reading"));
     apiFetch("/api/spread/manual", { method: "POST", body: { type: manualState.type, question: q, cards: cards } })
       .then(function (res) {
-        overlay(false);
-        state.current = {
+        (res.cards || []).forEach(function (c) {
+          if (c.back) preloadImage(API + c.back);
+          if (c.image) preloadImage(API + c.image);
+        });
+        var cur = {
           id: res.id, type: res.type, label: res.label || labelFor(res.type),
           question: res.question, cards: res.cards || [],
-          revealed: {}, done: true, interpreting: false, interpretation: res.interpretation || ""
+          revealed: {}, done: false, manual: true, interpreting: false,
+          interpretation: res.interpretation || ""
         };
-        renderTable(state.current, { done: true });
-        renderLimits(res.limits);
-        updateStars(res.limits);
-        showScreen("table");
-        haptic("success");
+        var reveal = function () {
+          if (!hadStage) overlay(false);
+          state.current = cur;
+          // Карты ложатся рубашкой вверх и переворачиваются поочерёдно — как
+          // после авто-ритуала. Трактовка уже готова, поэтому LLM не зовём.
+          renderTable(state.current, { deal: true });
+          $("#table-hint").hidden = true;
+          renderLimits(res.limits);
+          updateStars(res.limits);
+          showScreen("table", { keepRitual: true });
+          haptic("success");
+          autoRevealManual(cur);
+        };
+        if (hadStage) finishManualRitual(reveal); else reveal();
       })
       .catch(function (err) {
+        closeManualRitual();
         overlay(false);
         if (err.status === 429) {
           // Ручной режим не должен молча списывать зёрна: показываем честный
