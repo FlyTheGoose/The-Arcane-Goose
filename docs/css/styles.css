@@ -31,11 +31,12 @@
   --line: rgba(217, 192, 138, 0.22);
   --line-strong: rgba(217, 192, 138, 0.4);
   --tint: rgba(217, 192, 138, 0.07);
-  /* «Подарочный» бейдж (бесплатный лимит/бонус): в нуаре — приглушённая зелень,
-     чтобы не спорить с золотом и вином. */
-  --grant: #86c39b;
-  --grant-bg: rgba(134, 195, 155, 0.13);
-  --grant-border: rgba(134, 195, 155, 0.38);
+  /* «Подарочный» бейдж (бесплатный лимит/бонус, «не открыт», «совпало»):
+     зелёного в нуаре нет — только золото темы. Раньше он был мятным и
+     выбивался из нуара; теперь это тот же фирменный акцент. */
+  --grant: #d9c08a;
+  --grant-bg: rgba(217, 192, 138, 0.13);
+  --grant-border: rgba(217, 192, 138, 0.38);
 }
 
 /* ---- Violet (mystic) ---- */
@@ -375,7 +376,7 @@ body {
 .wb-title { font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--gold); }
 .wb-desc { font-size: 12px; color: var(--ink-sub); margin: 3px 0 8px; }
 .wb-bar { height: 5px; border-radius: 999px; background: rgba(0,0,0,0.3); overflow: hidden; }
-.wb-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); transition: width 0.5s; }
+.wb-bar span { display: block; height: 100%; width: 0; background: var(--prog-fill, linear-gradient(90deg, var(--gold-deep), var(--gold))); transition: width 0.5s; }
 
 /* ---- Table (draw + reveal ritual) ---- */
 .result-question { font-style: italic; color: var(--ink-sub); font-size: 14px; margin: 4px 0 8px; }
@@ -532,17 +533,23 @@ body {
 .deep-block { margin-top: 14px; }
 .btn-premium {
   width: 100%; display: flex; align-items: center; gap: 10px; cursor: pointer;
-  background: linear-gradient(135deg, var(--accent), var(--gold-deep));
-  border: none; border-radius: var(--radius); padding: 14px 16px;
-  color: #fff; font-family: var(--font-ui); font-size: 15px; font-weight: 700;
+  background: var(--cta-bg);
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: var(--radius);
+  padding: 14px 16px;
+  color: var(--cta-ink-strong, #1a1408); font-family: var(--font-ui);
+  font-size: 15px; font-weight: 800; letter-spacing: 0.01em;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 0 22px var(--glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.15s ease, filter 0.2s ease;
 }
-.btn-premium:active { transform: scale(0.98); }
+.btn-premium:active { transform: scale(0.98); filter: brightness(1.05); }
 .btn-premium:disabled { opacity: 0.6; }
 .btn-premium .bp-ico { font-size: 18px; }
 .btn-premium .bp-label { flex: 1; text-align: left; }
 .btn-premium .bp-price {
-  font-size: 12px; font-weight: 700; background: rgba(0,0,0,0.28);
-  padding: 3px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; color: var(--cta-ink-strong, #1a1408);
+  background: rgba(0, 0, 0, 0.16); padding: 3px 9px; border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 .deep-text { margin-top: 12px; }
 .spread-chat-btn { margin-top: 12px; }
@@ -612,15 +619,15 @@ body {
 .ps-flag {
   position: absolute; left: 0; top: 12%; bottom: 12%; width: 4px;
   border-radius: 0 3px 3px 0;
-  background: linear-gradient(180deg, var(--gold) 0%, var(--gold-deep) 100%);
-  box-shadow: 0 0 12px var(--gold-deep);
+  background: linear-gradient(180deg, var(--pending-accent) 0%, var(--pending-accent-deep) 100%);
+  box-shadow: 0 0 12px var(--pending-accent-deep);
   pointer-events: none;
 }
 .ps-ico { font-size: 20px; line-height: 1; flex: none; }
 .ps-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .ps-label {
   font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.07em;
-  color: var(--gold);
+  color: var(--pending-accent);
 }
 .ps-name {
   font-family: var(--font-display); font-size: 15px; color: var(--ink);
@@ -631,14 +638,14 @@ body {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ps-cta {
-  flex: none; font-size: 11px; font-weight: 800; color: var(--gold);
+  flex: none; font-size: 11px; font-weight: 800; color: var(--pending-accent);
   border: 1px solid var(--line-strong); border-radius: 999px;
   padding: 5px 10px; white-space: nowrap;
 }
 /* Контрастная точка-бейдж: пульсирует мягко, не превращаясь в мигалку. */
 .ps-dot {
   flex: none; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--gold);
+  background: var(--pending-accent);
   box-shadow: 0 0 0 0 var(--glow);
   animation: ps-pulse 2.4s ease-out infinite;
 }
@@ -653,23 +660,23 @@ body {
 
 /* Группа «Ждут открытия»: шапка как у «ТРИ КАРТЫ» / «КРЕСТЫ». */
 .pending-group .group-head::before {
-  background: linear-gradient(180deg, var(--gold) 0%, var(--gold-deep) 100%);
+  background: linear-gradient(180deg, var(--pending-accent) 0%, var(--pending-accent-deep) 100%);
   width: 4px;
-  box-shadow: 0 0 10px var(--gold-deep);
+  box-shadow: 0 0 10px var(--pending-accent-deep);
 }
 .pending-group .ps-head-glyph {
-  color: var(--gold);
+  color: var(--pending-accent);
   border-color: var(--line-strong);
   background: radial-gradient(circle at 30% 30%, var(--tint), transparent 70%);
 }
 .pending-group .group-count {
-  color: var(--gold);
+  color: var(--pending-accent);
   background: var(--tint);
   border: 1px solid var(--line);
 }
 .ps-list { gap: 8px; }
 .ps-list .pending-spread { padding: 11px 13px 11px 18px; }
-.ps-list .ps-flag { width: 3px; box-shadow: 0 0 8px var(--gold-deep); }
+.ps-list .ps-flag { width: 3px; box-shadow: 0 0 8px var(--pending-accent-deep); }
 .ps-list .ps-cta { padding: 4px 9px; }
 .ps-compact .ps-ico { font-size: 19px; }
 
@@ -720,7 +727,10 @@ body {
 .chat-card-orient { font-size: 12px; color: var(--ink-sub); }
 .chat-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px 0; }
 .bubble { max-width: 82%; padding: 10px 13px; border-radius: 16px; font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; }
-.bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 5px; }
+.bubble.user {
+  align-self: flex-end; background: var(--cta-bg); color: var(--cta-ink-strong, #1a1408);
+  border-bottom-right-radius: 5px;
+}
 .bubble.card { align-self: flex-start; background: var(--panel); border: 1px solid var(--panel-border); color: var(--ink); border-bottom-left-radius: 5px; }
 .bubble.card.typing { color: var(--ink-sub); font-style: italic; }
 .bubble.system { align-self: center; background: transparent; border: none; color: var(--ink-sub); font-size: 12.5px; text-align: center; font-style: italic; }
@@ -733,7 +743,8 @@ body {
 .chat-input:focus { outline: none; border-color: var(--gold); }
 .chat-send {
   width: 46px; flex: none; border: none; border-radius: 50%; cursor: pointer;
-  background: linear-gradient(135deg, var(--accent), var(--gold-deep)); color: #fff; font-size: 20px;
+  background: var(--cta-bg); color: var(--cta-ink-strong, #1a1408); font-size: 20px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 .chat-send:disabled { opacity: 0.5; }
 
@@ -832,6 +843,74 @@ body {
   color: var(--ink-sub); margin-top: 6px;
 }
 .week-actions { display: flex; flex-direction: column; gap: 4px; }
+
+/* ---- Моя неделя: один блок вместо трёх ---- */
+.week-card {
+  position: relative; overflow: hidden;
+  background: var(--panel); border: 1px solid var(--panel-border);
+  border-radius: var(--radius); padding: 15px 17px 16px;
+}
+/* Хлястик темы слева — как у остальных карточек раздела. */
+.week-card::before {
+  content: ''; position: absolute; left: 0; top: 16%; bottom: 16%; width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--pending-accent) 0%, var(--pending-accent-deep) 100%);
+  opacity: 0.75;
+}
+.wc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wc-titles { min-width: 0; }
+.wc-title {
+  font-family: var(--font-display); font-size: 17px; color: var(--gold);
+  line-height: 1.2;
+}
+.wc-sub { font-size: 12.5px; color: var(--ink-sub); margin-top: 3px; }
+/* Дата-диапазон без шкалы (прошлая неделя, уже забранный итог). */
+.week-card.plain { padding-bottom: 15px; }
+/* Трек шкалы: заполняется по ширине, с мягким свечением. */
+.wc-track {
+  position: relative; height: 10px; border-radius: 999px; overflow: hidden;
+  margin: 13px 0 22px;
+  background: rgba(0, 0, 0, 0.34);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.wc-fill {
+  position: relative; display: block; height: 100%; width: 0;
+  border-radius: 999px;
+  background: var(--prog-fill, linear-gradient(90deg, var(--gold-deep), var(--gold)));
+  box-shadow: 0 0 12px var(--glow);
+  transition: width 0.9s cubic-bezier(0.22, 0.68, 0.35, 1);
+}
+/* Бегущий блик по заливке: медленный, чтобы не мигал в глазах. */
+.wc-fill::after {
+  content: ''; position: absolute; inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%);
+  background-size: 200% 100%;
+  animation: wcShine 2.8s ease-in-out infinite;
+  opacity: 0.7;
+}
+@keyframes wcShine {
+  0%   { background-position: 160% 0; }
+  100% { background-position: -60% 0; }
+}
+.wc-marks { position: relative; height: 0; }
+.wc-mark {
+  position: absolute; top: 2px; transform: translateX(-50%);
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; white-space: nowrap;
+  color: var(--ink-sub);
+}
+.wc-mark-min { color: var(--pending-accent-deep); }
+.wc-mark-goal { transform: translateX(-100%); color: var(--ink-sub); opacity: 0.75; }
+.wc-hint {
+  margin-top: 4px; font-size: 12.5px; line-height: 1.5;
+  color: var(--ink-sub);
+}
+.week-card.done .wc-hint { color: var(--gold); }
+@media (prefers-reduced-motion: reduce) {
+  .wc-fill { transition: none; }
+  .wc-fill::after { animation: none; opacity: 0; }
+}
 
 /* ---- Settings ---- */
 .set-group { background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius); padding: 15px; margin-bottom: 12px; }
@@ -943,10 +1022,11 @@ body {
   z-index: 30; max-width: 90%;
   padding: 11px 16px; border-radius: 12px; font-size: 13.5px; font-weight: 600;
   box-shadow: 0 6px 24px rgba(0,0,0,0.4); animation: fade 0.25s ease;
-  /* Успех — золото темы, а не винно-красная «ошибка». */
-  background: linear-gradient(135deg, var(--gold-hi, var(--gold)), var(--gold));
-  color: var(--cta-ink, #1a1408);
-  border: 1px solid var(--gold-deep);
+  /* Успех («оплата прошла», «награда получена») — главный CTA темы:
+     в нуаре золото, в фиолете фиолет. Никакой зелени и вина. */
+  background: var(--cta-bg, linear-gradient(135deg, var(--gold-hi, var(--gold)), var(--gold)));
+  color: var(--cta-ink-strong, #1a1408);
+  border: 1px solid rgba(255, 255, 255, 0.22);
 }
 .toast.warn {
   background: linear-gradient(135deg, var(--gold-deep), #8a6d3b);
@@ -1136,6 +1216,14 @@ body {
 .cal-cell.blank { border: none; background: none; }
 .cal-cell.has { background: var(--tint); border-color: var(--line); }
 .cal-cell.locked { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--line-strong); }
+/* День без зафиксированной карты дня: закрыт крайним раскладом дня.
+   Показываем приглушённо, чтобы отличать от настоящей карты дня. */
+.cal-cell.fallback { background: rgba(255, 255, 255, 0.025); }
+.cal-cell.fallback .cal-emoji { opacity: 0.55; }
+.cal-cell.fallback::after {
+  content: ''; position: absolute; left: 22%; right: 22%; bottom: 3px; height: 2px;
+  border-radius: 2px; background: var(--line-strong); opacity: 0.7;
+}
 .cal-cell.today { outline: 1px solid var(--gold); outline-offset: -1px; }
 .cal-cell.clickable { cursor: pointer; }
 .cal-cell.clickable:active { transform: scale(0.95); }
@@ -1397,7 +1485,7 @@ body {
   border: 1px solid var(--line);
   border-radius: 16px; padding: 14px; background: rgba(255,255,255,.03);
 }
-.quest-card.temp { border-color: rgba(120,180,255,.35); }
+.quest-card.temp { border-color: var(--line-strong); }
 .quest-card.done { opacity: .6; }
 .quest-head { display: flex; align-items: flex-start; gap: 10px; }
 .quest-emoji { font-size: 22px; line-height: 1.1; }
@@ -1410,11 +1498,12 @@ body {
   font-size: 11px; padding: 2px 8px; border-radius: 999px;
   background: rgba(255,255,255,.07); opacity: .85;
 }
-.quest-tag.temp { background: rgba(120,180,255,.15); color: #a9cbff; }
+.quest-tag.temp { background: var(--tint); color: var(--gold); border: 1px solid var(--line); }
 .quest-btn {
   margin-top: 10px; width: 100%; border: none; border-radius: 12px;
   padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer;
-  background: linear-gradient(135deg, var(--gold), var(--gold-deep)); color: var(--bg);
+  background: var(--cta-bg, linear-gradient(135deg, var(--gold), var(--gold-deep)));
+  color: var(--cta-ink-strong, var(--bg));
 }
 .quest-btn:disabled { background: rgba(255,255,255,.08); color: var(--ink); cursor: default; }
 .quest-btn:active:not(:disabled) { transform: scale(.98); }
@@ -1424,16 +1513,19 @@ body {
   display: inline-block; width: 9px; height: 9px; border-radius: 50%;
   margin-left: 8px; vertical-align: middle; flex: 0 0 auto;
 }
-.verdict-dot.v-match { background: #4caf72; }
-.verdict-dot.v-partial { background: #e0b641; }
-.verdict-dot.v-miss { background: #d1594e; }
+/* ---- Вердикты точности (карта дня ↔ фидбэк) ----
+   Зелёного в палитре нет: «совпало» — золото темы, «частично» — бронза,
+   «мимо» — винный (единственный красный, и он по смыслу «ошибка»). */
+.verdict-dot.v-match { background: var(--gold); }
+.verdict-dot.v-partial { background: var(--gold-deep); }
+.verdict-dot.v-miss { background: #b6566a; }
 .hist-top { display: flex; align-items: center; }
 .hist-top .hist-date { margin-left: auto; }
 .hist-top .verdict-dot { margin-left: 8px; }
 
-.cal-cell.v-match { box-shadow: inset 0 -3px 0 #4caf72; }
-.cal-cell.v-partial { box-shadow: inset 0 -3px 0 #e0b641; }
-.cal-cell.v-miss { box-shadow: inset 0 -3px 0 #d1594e; }
+.cal-cell.v-match { box-shadow: inset 0 -3px 0 var(--gold); }
+.cal-cell.v-partial { box-shadow: inset 0 -3px 0 var(--gold-deep); }
+.cal-cell.v-miss { box-shadow: inset 0 -3px 0 #b6566a; }
 
 /* ── Админ-статистика (M11: карточки в стиле остальных экранов) ── */
 .admin-body { display: flex; flex-direction: column; gap: 14px; padding-bottom: 8px; }
@@ -1771,6 +1863,17 @@ body {
   --halo: rgba(217, 192, 138, 0.2);
   --shadow-1: 0 12px 34px rgba(0, 0, 0, 0.42);
   --blur: 18px;
+  /* Главный CTA (Разложить / Premium / отправка): в нуаре — золото, а не
+     вино. Раньше градиент шёл от --accent (бордовый), из-за чего кнопка
+     читалась как «красная плашка» и спорила с темой. */
+  --cta-bg: linear-gradient(135deg, var(--gold-hi), var(--gold) 46%, var(--gold-deep));
+  --cta-bg-2: linear-gradient(135deg, var(--gold-hi), var(--gold-deep));
+  --cta-ink-strong: #1a1408;
+  /* Шкала прогресса итога недели: в нуаре — золото. */
+  --prog-fill: linear-gradient(90deg, var(--gold-deep), var(--gold) 58%, var(--gold-hi));
+  /* Акцент «ждущих открытия» раскладов: в нуаре — золото. */
+  --pending-accent: var(--gold);
+  --pending-accent-deep: var(--gold-deep);
 }
 [data-theme="violet"] {
   --panel: linear-gradient(170deg, rgba(165, 139, 255, 0.055), rgba(165, 139, 255, 0.015) 45%, rgba(0, 0, 0, 0.14)), rgba(26, 19, 46, 0.48);
@@ -1779,6 +1882,15 @@ body {
   --halo: rgba(123, 92, 255, 0.26);
   --shadow-1: 0 12px 34px rgba(0, 0, 0, 0.46);
   --blur: 18px;
+  /* В фиолете — собственный фиолетовый акцент темы. */
+  --cta-bg: linear-gradient(135deg, var(--accent-2), var(--accent) 52%, #5a3fd0);
+  --cta-bg-2: linear-gradient(135deg, var(--accent-2), var(--accent));
+  --cta-ink-strong: #f4ecd8;
+  /* Шкала прогресса итога недели: в фиолете — родной фиолетовый акцент. */
+  --prog-fill: linear-gradient(90deg, #5a3fd0, var(--accent) 58%, var(--accent-2));
+  /* «Ждут открытия» — родной фиолетовый акцент темы. */
+  --pending-accent: var(--accent-2);
+  --pending-accent-deep: var(--accent);
 }
 
 /* ---- Атмосфера: три мягких ауры вместо одной ---- */
@@ -1879,8 +1991,8 @@ body {
 .day-hero-chip.empty::before { background: var(--accent-2); box-shadow: none; }
 .day-hero-cta {
   font-size: 13px; font-weight: 800; letter-spacing: 0.02em; line-height: 1;
-  color: var(--cta-ink);
-  background: linear-gradient(135deg, var(--gold-hi), var(--gold) 45%, var(--gold-deep));
+  color: var(--cta-ink-strong, #1a1408);
+  background: var(--cta-bg, linear-gradient(135deg, var(--gold-hi), var(--gold) 45%, var(--gold-deep)));
   padding: 9px 16px; border-radius: 999px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), 0 0 22px var(--glow);
 }
@@ -2033,8 +2145,8 @@ body {
   border: 1px solid var(--line);
 }
 .premium-badge.is-premium {
-  color: var(--cta-ink, #14100a);
-  background: linear-gradient(135deg, var(--gold-hi, var(--gold)), var(--gold));
+  color: var(--cta-ink-strong, #14100a);
+  background: var(--cta-bg, linear-gradient(135deg, var(--gold-hi, var(--gold)), var(--gold)));
   border-color: transparent;
   box-shadow: 0 0 12px var(--glow);
 }
@@ -2064,11 +2176,12 @@ body {
 }
 .pc-btn {
   width: 100%; margin-top: 14px; min-height: 46px;
-  border: 1px solid var(--line-strong); border-radius: 999px; cursor: pointer;
-  background: linear-gradient(135deg, var(--accent), var(--gold-deep));
-  color: #fff; font-family: var(--font-ui); font-size: 14.5px; font-weight: 700;
-  letter-spacing: 0.01em;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; cursor: pointer;
+  background: var(--cta-bg);
+  color: var(--cta-ink-strong, #1a1408); font-family: var(--font-ui);
+  font-size: 14.5px; font-weight: 800; letter-spacing: 0.01em;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), 0 0 18px var(--glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
   transition: transform 0.15s ease, filter 0.2s ease;
 }
 .pc-btn:active { transform: scale(0.985); filter: brightness(1.06); }

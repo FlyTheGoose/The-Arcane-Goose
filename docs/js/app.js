@@ -47,10 +47,10 @@
     daily_auto: "Карта дня", daily_manual: "Карта дня"
   };
   var GROUP_TITLES = {
-    daily: "На день",
-    triple: "Три карты",
-    cross: "Кресты",
-    celtic: "Кельтский крест"
+    daily: "group.daily",
+    triple: "group.triple",
+    cross: "group.cross",
+    celtic: "group.celtic"
   };
   var GROUP_ORDER = ["daily", "triple", "cross", "celtic"];
 
@@ -384,13 +384,13 @@
   // Подпись цены для второй строки кнопки: «бесплатно» / «за 25 🌾» / «за 5 ⭐».
   function drawPriceLabel(key) {
     var free = freeLeftOf(key);
-    if (free === Infinity || (free !== null && free > 0)) return "бесплатно";
+    if (free === Infinity || (free !== null && free > 0)) return T("price.free");
     var p = priceOf(key);
     if (!p) return "";
     if (state.coins && state.coins.active && p.price_coins > 0 && coinsBalance() >= p.price_coins) {
-      return "за " + p.price_coins + " 🌾";
+      return T("price.coins", { n: p.price_coins });
     }
-    return "за " + (p.price_stars || 0) + " ⭐";
+    return T("price.stars", { n: p.price_stars || 0 });
   }
 
   /* Бейдж цены на карточке: «🌾 25 · ⭐ 5».
@@ -453,32 +453,32 @@
     var state = $("#reader-pill-state");
     var fill = $("#reader-pill-bar-fill");
     if (em) em.textContent = it.emoji || "\uD83D\uDD2E";
-    if (nm) nm.textContent = it.name || "Таролог";
+    if (nm) nm.textContent = it.name || T("reader.fallback_name");
     if (tone) tone.textContent = it.tagline || "";
     if (state) {
       // Бесплатный голос — «всегда доступен», премиальный — «в подписке».
       // Это честнее пустого места и объясняет, почему виджет вообще кликабелен.
-      state.textContent = it.free ? "базовый" : "в коллекции";
+      state.textContent = it.free ? T("reader.state_base") : T("reader.state_owned");
     }
     if (fill) fill.style.width = "100%";
   }
 
   function readerActionLabel(r) {
-    if (r.selected) return "✓ Выбран";
-    if (r.available) return "Выбрать";
-    if (r.premium_selectable) return "Включить в Premium";
-    return "Купить · ⭐ " + (r.price_stars || 0);
+    if (r.selected) return T("reader.action_selected");
+    if (r.available) return T("reader.action_select");
+    if (r.premium_selectable) return T("reader.action_premium");
+    return T("reader.action_buy", { n: r.price_stars || 0 });
   }
 
   function loadReaders() {
     var seq = navSeq;
     var wrap = $("#readers-list");
-    if (wrap) { wrap.innerHTML = ""; wrap.appendChild(el("div", "empty-note", "Загружаю трактователей…")); }
+    if (wrap) { wrap.innerHTML = ""; wrap.appendChild(el("div", "empty-note", T("load.readers"))); }
     return apiFetch("/api/interpreters").then(function (res) {
       if (seq !== navSeq) return;
       renderReaders(res);
     }).catch(function (err) {
-      if (wrap) { wrap.innerHTML = ""; wrap.appendChild(el("div", "empty-note", "Не удалось загрузить трактователей.")); }
+      if (wrap) { wrap.innerHTML = ""; wrap.appendChild(el("div", "empty-note", T("load.readers_fail"))); }
       handleError(err);
     });
   }
@@ -492,8 +492,7 @@
     // действующим подписчикам: бесплатному она читалась как реклама посреди
     // списка, а про саму подписку он узнаёт из карточки на главной.
     if (res && res.premium_includes_one && res.is_premium) {
-      wrap.appendChild(el("div", "readers-hint",
-        "Premium активен — выбери здесь одного платного трактователя, он будет работать, пока жива подписка. Остальные покупаются навсегда."));
+      wrap.appendChild(el("div", "readers-hint", T("reader.premium_hint")));
     }
     list.forEach(function (r) {
       var card = el("div", "reader-card");
@@ -507,8 +506,8 @@
       if (r.tagline) titleWrap.appendChild(el("div", "reader-tagline", r.tagline));
       head.appendChild(titleWrap);
       var badge = "";
-      if (r.free) badge = "Базовый";
-      else if (r.owned) badge = "Куплен";
+      if (r.free) badge = T("reader.badge_base");
+      else if (r.owned) badge = T("reader.badge_owned");
       else if (r.in_premium_slot) badge = "Premium";
       if (badge) head.appendChild(el("span", "reader-badge", badge));
       head.setAttribute("aria-expanded", card.classList.contains("open") ? "true" : "false");
@@ -533,12 +532,12 @@
 
   function selectReader(id) {
     if (!id) return;
-    overlay(true, "Минутку…");
+    overlay(true, T("reader.overlay"));
     apiFetch("/api/interpreters/select", { method: "POST", body: { id: id } })
       .then(function () {
         overlay(false);
         haptic("success");
-        toast("Трактователь выбран ✨");
+        toast(T("reader.toast_selected"));
         loadReaders();
         loadMe();
       })
@@ -564,23 +563,23 @@
   // «лимит исчерпан» уже ПОСЛЕ оплаты. Теперь ждём, пока кредит реально появится.
   function startPurchase(product, onPaid) {
     if (!product) return;
-    overlay(true, "Готовлю оплату…");
+    overlay(true, T("pay.preparing"));
     apiFetch("/api/pay/invoice", { method: "POST", body: { product: product } })
       .then(function (res) {
         overlay(false);
-        if (!res || !res.link) { toast("Не удалось создать счёт. Попробуй позже.", "err"); return; }
+        if (!res || !res.link) { toast(T("pay.invoice_fail"), "err"); return; }
         if (TG && typeof TG.openInvoice === "function") {
           TG.openInvoice(res.link, function (status) {
             if (status === "paid") {
               haptic("success");
-              toast("Оплата прошла ✨");
+              toast(T("pay.paid"));
               if (onPaid) {
                 // Даём боту время исполнить платёж, затем сверяем лимиты.
-                overlay(true, "Зачисляю…");
+                overlay(true, T("pay.crediting"));
                 waitForCredit(product, function (ready) {
                   overlay(false);
                   if (!ready) {
-                    toast("Оплата прошла. Расклад появится через несколько секунд — обнови экран.");
+                    toast(T("pay.pending"));
                     loadMe();
                     return;
                   }
@@ -589,9 +588,9 @@
               }
               loadMe();
             } else if (status === "failed") {
-              haptic("error"); toast("Оплата не удалась.", "err");
+              haptic("error"); toast(T("pay.failed"), "err");
             } else if (status === "cancelled") {
-              toast("Оплата отменена.");
+              toast(T("pay.cancelled"));
             }
           });
         } else {
@@ -644,7 +643,7 @@
     try {
       var d = new Date(iso);
       if (isNaN(d.getTime())) return "";
-      return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+      return d.toLocaleDateString(localeCode(), { day: "numeric", month: "long", year: "numeric" });
     } catch (e) { return ""; }
   }
 
@@ -788,25 +787,24 @@
       var ddl = (f.deep_dive && f.deep_dive.daily_premium) || 3;
       var cdl = (f.chat && f.chat.premium_daily_limit) || 3;
       var cturns = (f.chat && f.chat.max_turns) || 10;
-      var limitsLine = "все расклады, до " + ddl + " разборов и до " + cdl +
-        " диалогов в день (до " + cturns + " ходов в каждом)";
+      var limitsLine = T("premium.limits_line", { ddl: ddl, cdl: cdl, cturns: cturns });
       sub.textContent = isPrem
-        ? ("Подписка активна: " + limitsLine + ", итог недели — без ограничений.")
-        : ("Premium: " + limitsLine + ".");
+        ? T("premium.sub_active", { line: limitsLine })
+        : T("premium.sub_free", { line: limitsLine });
     }
     // Подпись свёрнутой строки: коротко объясняет, что даёт подписка,
     // без открытия карточки.
     var subline = $("#premium-subline");
     if (subline) {
       subline.textContent = isPrem
-        ? "Активна · расклады, разборы и диалоги"
-        : "Расклады, разборы и диалоги с лимитом";
+        ? T("premium.subline_active")
+        : T("premium.subline_free");
     }
     var until = $("#premium-until");
     if (until) {
       var hasUntil = !!(isPrem && me.premium_until);
       until.hidden = !hasUntil;
-      until.textContent = hasUntil ? ("Активна до " + fmtDate(me.premium_until)) : "";
+      until.textContent = hasUntil ? T("premium.until", { date: fmtDate(me.premium_until) }) : "";
     }
 
     // Абзац про «один трактователь входит» — только там, где это правда
@@ -815,23 +813,18 @@
     if (foot) {
       var included = !!(f.interp_included_in_premium);
       foot.hidden = !included;
-      if (included) {
-        foot.textContent = "Оформляется здесь, оплата — звёздами Telegram, " +
-          "автопродление раз в " + days + " дней. Отменить можно в любой момент. " +
-          "В подписку входит один платный трактователь на выбор — " +
-          "выбери его в «Трактователях».";
-      }
+      if (included) foot.textContent = T("premium.foot", { days: days });
     }
 
     var btn = $("#premium-subscribe");
     if (btn) {
       btn.classList.toggle("is-active", isPrem);
       if (isPrem) {
-        btn.textContent = "✓ Premium активен";
+        btn.textContent = T("premium.cta_active");
         btn.disabled = true;
         btn.onclick = null;
       } else {
-        btn.textContent = "Оформить · ⭐ " + price + " / " + days + " дн.";
+        btn.textContent = T("premium.cta_buy", { price: price, days: days });
         btn.disabled = false;
         btn.onclick = function () { startPurchase("premium_sub"); };
       }
@@ -856,7 +849,7 @@
       if (limits[k].unlimited) unlimited = true;
       else total += Math.max(0, limits[k].remaining);
     });
-    slot.textContent = unlimited ? "∞ раскладов" : (total + " раскл.");
+    slot.textContent = unlimited ? T("limits.unlimited") : T("limits.count", { n: total });
   }
 
   function loadDeckPill() {
@@ -870,7 +863,7 @@
       var sub = $("#deck-pill-sub");
       if (sub) {
         var total = decks.length;
-        sub.textContent = "В коллекции " + total + " " + deckPlural(total);
+        sub.textContent = T("decks.in_collection", { n: total, word: deckPlural(total) });
       }
       // Мини-превью рубашки выбранной колоды (та же картинка, что на hero).
       var thumb = $("#deck-pill-back");
@@ -888,12 +881,6 @@
       }
     }).catch(function () {});
   }
-  function deckPlural(n) {
-    var n10 = n % 10, n100 = n % 100;
-    if (n10 === 1 && n100 !== 11) return "колода";
-    if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return "колоды";
-    return "колод";
-  }
 
   // ---- Spread catalog (все расклады из /api/spreads) ----
   function loadCatalog(limits) {
@@ -909,7 +896,7 @@
       renderLimits(limits || (state.me && state.me.limits));
     }).catch(function (err) {
       $("#spread-groups").innerHTML = "";
-      $("#spread-groups").appendChild(el("div", "empty-note", "Не удалось загрузить расклады."));
+      $("#spread-groups").appendChild(el("div", "empty-note", T("load.spreads_fail")));
       handleError(err);
     });
   }
@@ -1052,33 +1039,36 @@
   // Заголовок карточки = тема расклада, подпись = короткая суть (не список
   // позиций). Подписи выровнены по длине, чтобы карточки в группе были
   // одной высоты без min-height. sub-функция получает расклад (для числа карт).
-  // Кресты — суть из именованных позиций cards.py, без тавтологии «· N карт».
+  // Все строки — через T(): витрина должна меняться вместе с языком.
   var SPREAD_TITLES = {
     one: {
-      name: "Одна карта",
-      sub: function (s) { return "Один прямой вопрос · " + s.n + cardWord(s.n); }
+      name: "spread.one.name",
+      sub: function (s) { return T("spread.one.sub", { n: s.n, word: cardWord(s.n) }); }
     },
-    three:       { name: "Линия времени",     sub: "Прошлое, настоящее и грядущее" },
-    three_sit:   { name: "Ситуация и совет",  sub: "Что происходит и как поступить" },
-    three_mind:  { name: "Разум и чувства",   sub: "Мысли, чувства и поступки" },
-    three_cause: { name: "Причина и следствие", sub: "Откуда это и к чему ведёт" },
+    three:       { name: "spread.three.name",       sub: "spread.three.sub" },
+    three_sit:   { name: "spread.three_sit.name",   sub: "spread.three_sit.sub" },
+    three_mind:  { name: "spread.three_mind.name",  sub: "spread.three_mind.sub" },
+    three_cause: { name: "spread.three_cause.name", sub: "spread.three_cause.sub" },
     // Кресты: суть из именованных позиций (cards.py), без тавтологии «· 4 карты».
     // cross4: Что помогает / Что мешает / Причина ситуации / К чему всё идёт.
     // cross5: Ситуация / Прошлое / Будущее / Что помогает / Что мешает.
-    cross4:      { name: "Крест · 4", sub: "Что помогает, что мешает, итог" },
-    cross5:      { name: "Крест · 5", sub: "Ситуация во времени и факторы" },
+    cross4:      { name: "spread.cross4.name", sub: "spread.cross4.sub" },
+    cross5:      { name: "spread.cross5.name", sub: "spread.cross5.sub" },
     celtic: {
-      name: "Кельтский крест",
-      sub: function (s) { return "Глубокий разбор пути · " + s.n + cardWord(s.n); }
+      name: "spread.celtic.name",
+      sub: function (s) { return T("spread.celtic.sub", { n: s.n, word: cardWord(s.n) }); }
     }
   };
+  // Разрешаем ключ/функцию в готовую строку на текущем языке.
   function spreadTitle(s) {
-    return (s && SPREAD_TITLES[s.key]) || null;
+    var m = (s && SPREAD_TITLES[s.key]) || null;
+    if (!m) return null;
+    return { name: T(m.name), sub: m.sub };
   }
   function spreadSub(s) {
     var m = spreadTitle(s);
     if (!m) return null;
-    return typeof m.sub === "function" ? m.sub(s) : m.sub;
+    return typeof m.sub === "function" ? m.sub(s) : T(m.sub);
   }
 
   // Если в группе сейчас есть бесплатные/бонусные расклады, цену в шапке не
@@ -1139,7 +1129,7 @@
     });
     if (minCoins === null) return null;
     var box = el("div", "group-price group-price-soft");
-    box.appendChild(el("span", "gp-from", "от"));
+    box.appendChild(el("span", "gp-from", T("group.from")));
     if (coinsOn && minCoins > 0) {
       box.appendChild(el("b", null, fmtCoins(minCoins)));
     } else {
@@ -1179,7 +1169,7 @@
     var main = el("div", "group-head-main");
     // Иконка в кружке слева от заголовка (SVG-метафора или глиф темы)
     main.appendChild(fillIcon(el("div", "group-glyph"), g, groupGlyph(g)));
-    main.appendChild(el("span", "group-title", GROUP_TITLES[g] || g));
+    main.appendChild(el("span", "group-title", GROUP_TITLES[g] ? T(GROUP_TITLES[g]) : g));
     main.appendChild(el("span", "group-count", String(items.length)));
     head.appendChild(main);
 
@@ -1282,7 +1272,7 @@
     var body = el("div", "spread-body");
     var meta = spreadTitle(s);
     body.appendChild(el("div", "spread-name", meta ? meta.name : shortName(s)));
-    body.appendChild(el("div", "spread-desc", meta ? spreadSub(s) : (s.label + " · " + s.n + cardWord(s.n))));
+    body.appendChild(el("div", "spread-desc", meta ? spreadSub(s) : (s.label + " · " + s.n + " " + cardWord(s.n))));
     btn.appendChild(body);
     // Справа — что-то одно, чтобы не было двух конкурирующих цифр:
     // есть бесплатный остаток/бонус → только счётчик (зелёный/фиолетовый);
@@ -1302,19 +1292,13 @@
   function shortName(s) {
     var meta = spreadTitle(s);
     if (meta) return meta.name;
-    if (s.key === "single") return "Карта дня";
-    if (s.key === "one") return "Одна карта";
-    if (s.group === "triple") return "Три карты";
-    if (s.key === "cross4") return "Крест · 4";
-    if (s.key === "cross5") return "Крест · 5";
-    if (s.group === "celtic") return "Кельтский крест";
+    if (s.key === "single") return T("spread.single.short");
+    if (s.key === "one") return T("spread.one.short");
+    if (s.group === "triple") return T("spread.triple.short");
+    if (s.key === "cross4") return T("spread.cross4.short");
+    if (s.key === "cross5") return T("spread.cross5.short");
+    if (s.group === "celtic") return T("spread.celtic.short");
     return s.label;
-  }
-  function cardWord(n) {
-    var n10 = n % 10, n100 = n % 100;
-    if (n10 === 1 && n100 !== 11) return " карта";
-    if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return " карты";
-    return " карт";
   }
 
   // ---- Неоткрытые расклады: плашка / группа «Ждут открытия» ----
@@ -1341,15 +1325,15 @@
     btn.appendChild(ico);
     var main = el("span", "ps-main");
     main.appendChild(el("span", "ps-label",
-      compact ? "Неоткрытый расклад" : "Ждёт открытия"));
+      compact ? T("pending.compact") : T("pending.group")));
     main.appendChild(el("span", "ps-name",
-      (p.title || p.label || "Расклад") + " · " +
+      (p.title || p.label || T("pending.title_fallback")) + " · " +
       (p.cards_count || 1) + " " + cardWord(p.cards_count || 1)));
     var sub = pendingSub(p);
     if (sub) main.appendChild(el("span", "ps-sub", sub));
     btn.appendChild(main);
     btn.appendChild(el("span", "ps-dot", ""));
-    btn.appendChild(el("span", "ps-cta", "Открыть"));
+    btn.appendChild(el("span", "ps-cta", T("pending.open")));
     btn.addEventListener("click", function (e) {
       if (e) e.stopPropagation();
       haptic("light");
@@ -1374,11 +1358,11 @@
     var dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
     var now = new Date();
     var diff = (now.getTime() - dt.getTime()) / 60000;
-    if (diff >= 0 && diff < 60) return "только что";
-    if (diff >= 0 && diff < 24 * 60) return Math.max(1, Math.round(diff / 60)) + " ч назад";
+    if (diff >= 0 && diff < 60) return T("time.just_now");
+    if (diff >= 0 && diff < 24 * 60) return T("time.hours_ago", { n: Math.max(1, Math.round(diff / 60)) });
     try {
-      return dt.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) +
-        ", " + dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+      return dt.toLocaleDateString(localeCode(), { day: "numeric", month: "short" }) +
+        ", " + dt.toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit" });
     } catch (e) {
       return m[3] + "." + m[2];
     }
@@ -1408,7 +1392,7 @@
     head.setAttribute("aria-expanded", "false");
     var main = el("div", "group-head-main");
     main.appendChild(el("div", "group-glyph ps-head-glyph", "🃏"));
-    main.appendChild(el("span", "group-title", "Ждут открытия"));
+    main.appendChild(el("span", "group-title", T("pending.group")));
     main.appendChild(el("span", "group-count", String(items.length)));
     head.appendChild(main);
     var side = el("div", "group-head-side");
@@ -1431,7 +1415,7 @@
   }
 
   function openPendingSpread(id) {
-    overlay(true, "Открываю расклад…");
+    overlay(true, T("pending.overlay"));
     apiFetch("/api/history/" + id).then(function (row) {
       overlay(false);
       state.current = {
@@ -1477,13 +1461,14 @@
     if (!rank) return;
     var em = $("#rank-emoji"); if (em) em.textContent = rank.title_emoji || "✦";
     var t = $("#rank-title"); if (t) t.textContent = rank.title || "";
-    var d = $("#rank-degree"); if (d) d.textContent = "Степень " + (rank.degree_roman || "");
+    var d = $("#rank-degree"); if (d) d.textContent = T("rank.degree", { roman: rank.degree_roman || "" });
     var f = $("#rank-bar-fill"); if (f) f.style.width = (rank.progress_pct || 0) + "%";
     var s = $("#rank-sub");
     if (s) {
-      if (rank.is_max) s.textContent = rank.total_cards + " карт · вершина пути ✨";
-      else s.textContent = rank.total_cards + " карт · ещё " + rank.cards_to_next + " до степени " +
-        nextDegreeRoman(rank);
+      if (rank.is_max) s.textContent = T("rank.max", { n: rank.total_cards });
+      else s.textContent = T("rank.progress", {
+        n: rank.total_cards, next: rank.cards_to_next, roman: nextDegreeRoman(rank)
+      });
     }
   }
   function nextDegreeRoman(rank) {
@@ -1532,34 +1517,35 @@
 
     if (isFree) {
       sheetPayMode = "free";
-      priceEl.textContent = "бесплатно";
+      priceEl.textContent = T("qsheet.free");
       return;
     }
     // Карта дня не продаётся: докупить её нельзя ни зёрнами, ни звёздами.
     if (!canStars && !canCoins) {
       sheetPayMode = null;
       go.disabled = true;
-      priceEl.textContent = "на сегодня всё";
+      priceEl.textContent = T("qsheet.done_today");
       note.hidden = false;
-      note.textContent = "Лимит на сегодня исчерпан. Возвращайся завтра.";
+      note.textContent = T("qsheet.limit_note");
       return;
     }
     if (canCoins) {
       // Основная кнопка — зёрна. Звёзды остаются аккуратной ссылкой ниже.
       sheetPayMode = "coins";
-      priceEl.textContent = "за " + priceCoins + " 🌾 · баланс " + bal + " 🌾";
+      priceEl.textContent = T("price.coins", { n: priceCoins }) + " · " +
+        T("coins.balance_line", { n: bal, word: coinWord(bal, state.coins && state.coins.forms) });
       if (canStars) {
         starsBtn.hidden = false;
-        starsBtn.textContent = "или оплатить " + priceStars + " ⭐";
+        starsBtn.textContent = T("qsheet.or_stars", { n: priceStars });
       }
       return;
     }
     // Зёрен не хватает — платим звёздами, и кнопка делает именно это.
     sheetPayMode = "stars";
-    priceEl.textContent = "за " + priceStars + " ⭐";
+    priceEl.textContent = T("price.stars", { n: priceStars });
     if (coinsOn && priceCoins > 0) {
       note.hidden = false;
-      note.textContent = "не хватает " + Math.max(0, priceCoins - bal) + " 🌾";
+      note.textContent = T("qsheet.missing", { n: Math.max(0, priceCoins - bal) });
     }
   }
 
@@ -1570,7 +1556,7 @@
       if (state.catalog[i].key === type) { s = state.catalog[i]; break; }
     }
     var title = $("#q-sheet-title");
-    if (title) title.textContent = s ? shortName(s) : "Расклад";
+    if (title) title.textContent = s ? shortName(s) : T("qsheet.fallback");
     var inp = $("#q-sheet-input"); if (inp) inp.value = "";
     renderQuestionSheetPrice(type);
     $("#q-sheet").hidden = false;
@@ -1622,13 +1608,13 @@
   // ---- DRAW (шаг 1: карты рубашкой вверх) ----
   function drawSpread(type, question) {
     haptic("medium");
-    overlay(true, "Тасую колоду…");
+    overlay(true, T("overlay.shuffle"));
     apiFetch("/api/spread/draw", { method: "POST", body: { type: type, question: question || null } })
       .then(function (res) {
         state.current = {
           id: res.id, type: res.type,
           // На столе тоже тема («Линия времени»), а не «Три карты».
-          label: (SPREAD_TITLES[res.type] && SPREAD_TITLES[res.type].name) || res.label || labelFor(res.type),
+          label: (spreadTitle({ key: res.type }) && spreadTitle({ key: res.type }).name) || res.label || labelFor(res.type),
           question: res.question, cards: res.cards || [],
           revealed: {}, done: false, interpreting: false, interpretation: ""
         };
@@ -1653,10 +1639,10 @@
           var dd = err.detail || {};
           if (state.me) loadMe();
           openQuestionSheet(type);
-          if (dd.product) toast("Лимит исчерпан — выбери оплату выше.", "warn");
-          else toast("Лимит на сегодня исчерпан. Сброс в 00:00 UTC.", "warn");
+          if (dd.product) toast(T("toast.limit_pick_pay"), "warn");
+          else toast(T("toast.limit_reset"), "warn");
         } else if (err.status === 403) {
-          toast("Этот расклад сейчас недоступен.");
+          toast(T("toast.spread_unavailable"));
         } else handleError(err);
       });
   }
@@ -1734,10 +1720,9 @@
     wrap.hidden = false;
     var host = $("#interp");
     host.innerHTML = "";
-    host.appendChild(el("div", "pending-reveal-hint",
-      "Карты уже вытянуты и ждут. Открой их — трактовка придёт сразу."));
+    host.appendChild(el("div", "pending-reveal-hint", T("pending.note")));
     var btn = el("button", "btn-premium btn-draw", "");
-    btn.appendChild(el("span", "bp-label bp-label-center", "Открыть карты"));
+    btn.appendChild(el("span", "bp-label bp-label-center", T("pending.cards_hint")));
     btn.addEventListener("click", function () {
       haptic("medium");
       cur.fromHistory = false;
@@ -1786,7 +1771,7 @@
     // Ориентация — лёгкая подпись ВВЕРХУ карты: внизу у самой PNG-рубашки
     // своя тарелка «ПЕРЕВЁРНУТАЯ/ПРЯМАЯ», жёлтая пилюля снизу дублировала её
     // и выбивалась из стиля (QA-3, скриншот владельца).
-    front.appendChild(el("span", "orient-flag", card.reversed ? "⇅ перевёрнутая" : "↑ прямая"));
+    front.appendChild(el("span", "orient-flag", card.reversed ? T("orient.reversed") : T("orient.upright")));
 
     inner.appendChild(back);
     inner.appendChild(front);
@@ -1860,8 +1845,8 @@
   function interpErr(cur, msg, err) {
     cur.interpreting = false;
     stopRitual();
-    $("#interp").textContent = msg || "Не удалось получить трактовку. Попробуй ещё раз.";
-    var retry = el("button", "btn-mini", "Повторить");
+    $("#interp").textContent = msg || T("interp.error");
+    var retry = el("button", "btn-mini", T("interp.retry"));
     retry.onclick = function () { cur.done = false; maybeInterpret(); };
     $("#interp").appendChild(document.createElement("br"));
     $("#interp").appendChild(retry);
@@ -1888,7 +1873,7 @@
 
   function interpPoll(cur, tries, delay) {
     if (!cur.interpreting) return;
-    if (tries > INTERP_POLL_TRIES) { interpErr(cur, "Разбор ещё считается — загляни в историю через пару минут."); return; }
+    if (tries > INTERP_POLL_TRIES) { interpErr(cur, T("interp.timeout")); return; }
     var seq = navSeq;
     // Таймер в реестре экрана: showScreen() при уходе очистит его, поллинг умрёт.
     trackTimer(setTimeout(function () {
@@ -2011,7 +1996,7 @@
     var lbl = btn.querySelector(".bp-label");
     var old = lbl.textContent;
     btn.disabled = true;
-    lbl.textContent = "Читаю глубже…";
+    lbl.textContent = T("deep.reading");
     apiFetch("/api/deep", { method: "POST", body: { spread_id: cur.id } })
       .then(function (res) {
         btn.disabled = false;
@@ -2045,17 +2030,18 @@
     var canCoins = coinsOn && coins > 0 && bal >= coins;
     var limitHit = d.reason === "premium_daily_exhausted";
 
-    $("#deep-sheet-title").textContent = "Глубокий разбор";
+    $("#deep-sheet-title").textContent = T("deep.sheet_title");
     $("#deep-sheet-sub").textContent = limitHit
-      ? "Дневной лимит разборов по подписке исчерпан — этот можно открыть отдельно."
-      : "Расширенный анализ: связи карт, слепые зоны и проверяемые шаги.";
+      ? T("deep.sheet_sub_limit")
+      : T("deep.sheet_sub");
 
     var main = $("#deep-sheet-main");
     main.innerHTML = "";
-    main.appendChild(el("span", "bp-label bp-label-center", "Глубокий разбор"));
+    main.appendChild(el("span", "bp-label bp-label-center", T("deep.main_label")));
+    var coinForms = (state.coins && state.coins.forms) || null;
     main.appendChild(el("span", "bp-sub", canCoins
-      ? ("за " + coins + " 🌾 · баланс " + bal + " 🌾")
-      : ("за " + stars + " ⭐")));
+      ? (T("price.coins", { n: coins }) + " · " + T("coins.balance_line", { n: bal, word: coinWord(bal, coinForms) }))
+      : T("price.stars", { n: stars })));
     main.onclick = function () {
       closeDeepSheet();
       if (canCoins) payDeepWithCoins(spreadId);
@@ -2065,7 +2051,7 @@
     var alt = $("#deep-sheet-stars");
     if (canCoins && stars > 0) {
       alt.hidden = false;
-      alt.textContent = "или оплатить " + stars + " ⭐";
+      alt.textContent = T("qsheet.or_stars", { n: stars });
       alt.onclick = function () {
         closeDeepSheet();
         startPurchase("deep:" + spreadId, loadDeep);
@@ -2076,7 +2062,7 @@
     var note = $("#deep-sheet-note");
     if (!canCoins && coinsOn && coins > 0) {
       note.hidden = false;
-      note.textContent = "не хватает " + Math.max(0, coins - bal) + " 🌾";
+      note.textContent = T("qsheet.missing", { n: Math.max(0, coins - bal) });
     } else {
       note.hidden = true;
     }
@@ -2090,7 +2076,7 @@
   }
 
   function payDeepWithCoins(spreadId) {
-    overlay(true, "Открываю разбор…");
+    overlay(true, T("deep.overlay"));
     apiFetch("/api/deep/redeem", { method: "POST", body: { spread_id: spreadId } })
       .then(function (res) {
         overlay(false);
@@ -2100,13 +2086,13 @@
       })
       .catch(function (err) {
         overlay(false);
-        if (err && err.status === 402) toast("Не хватает зёрен 🌾", "warn");
+        if (err && err.status === 402) toast(T("toast.coin_fail"), "warn");
         else handleError(err);
       });
   }
 
   function deepPayFallback(spreadId, d) {
-    toast("Глубокий разбор за ⭐ " + (d.price_stars || ""), "warn");
+    toast(T("toast.deep_stars", { n: d.price_stars || "" }), "warn");
     offerPurchase({ product: "deep:" + spreadId, price_stars: d.price_stars }, loadDeep);
   }
 
@@ -2149,12 +2135,13 @@
     var cid = whole ? "spread" : card.id;
     state.chat = { spreadId: spreadId, card: card, info: null, pendingText: null };
     setChatCardAvatar(card, whole);
-    $("#chat-card-name").textContent = whole ? "Весь расклад" : (card.name || "Карта");
+    $("#chat-card-name").textContent = whole ? T("chat.whole_spread") : (card.name || T("chat.card_name"));
     var orient = whole
-      ? (state.current ? (state.current.label || "Расклад") : "Расклад")
-      : (card.reversed ? "перевёрнутая" : "прямая") + (card.position ? " · " + card.position : "");
+      ? (state.current ? (state.current.label || T("chat.spread_fallback")) : T("chat.spread_fallback"))
+      : (card.reversed ? T("orient.reversed") : T("orient.upright")) +
+        (card.position ? " · " + card.position : "");
     $("#chat-card-orient").textContent = orient;
-    $("#chat-input").placeholder = whole ? "Спроси о раскладе…" : "Спроси карту…";
+    $("#chat-input").placeholder = whole ? T("chat.placeholder_whole") : T("chat.placeholder_card");
     $("#chat-log").innerHTML = "";
     $("#chat-turns").textContent = "";
     $("#chat-input").value = "";
@@ -2168,8 +2155,8 @@
         (res.messages || []).forEach(function (m) { addBubble(m.role, m.content); });
         if (!(res.messages || []).length) {
           addBubble("card", whole
-            ? "Я внимательно изучил твой расклад. Спроси о связях карт, скрытых мотивах или о том, что делать дальше."
-            : "Я — " + (card.name || "карта") + ". Спроси меня о том, что тебя волнует.");
+            ? T("chat.greeting_whole")
+            : T("chat.greeting_card", { name: card.name || T("chat.card_name") }));
         }
         updateTurns(res.turns, res.max_turns);
         if (res.chat && !res.chat.unlocked) showChatPaywall(res.chat);
@@ -2182,7 +2169,7 @@
     if (!info || !state.chat) return;
     state.chat.info = info;
     var title = $("#chat-title");
-    if (title) title.textContent = info.title || "Диалог";
+    if (title) title.textContent = info.title || T("chat.title_chat");
   }
 
   // Диалог не куплен: показываем выбор оплаты прямо в чате, без молчаливого
@@ -2190,18 +2177,20 @@
   function showChatPaywall(info) {
     var log = $("#chat-log");
     var box = el("div", "chat-paywall");
-    box.appendChild(el("div", "cp-title", info.title || "Диалог"));
+    box.appendChild(el("div", "cp-title", info.title || T("chat.title_chat")));
     box.appendChild(el("div", "cp-sub",
-      (info.max_turns || 10) + " вопросов к " +
-      (info.tier === "card" ? "этой карте" : "этому раскладу")));
+      T(info.tier === "card" ? "chat.price_line_card" : "chat.price_line_spread",
+        { turns: info.max_turns || 10 })));
     var bal = coinsBalance();
     var coinsOn = !!(state.coins && state.coins.active);
     var canCoins = coinsOn && info.price_coins > 0 && bal >= info.price_coins;
     var main = el("button", "btn-premium btn-draw cp-main");
-    main.appendChild(el("span", "bp-label bp-label-center", "Открыть диалог"));
+    main.appendChild(el("span", "bp-label bp-label-center", T("chat.cta")));
+    var coinForms = (state.coins && state.coins.forms) || null;
     main.appendChild(el("span", "bp-sub",
-      canCoins ? ("за " + info.price_coins + " 🌾 · баланс " + bal + " 🌾")
-               : ("за " + (info.price_stars || 0) + " ⭐")));
+      canCoins ? (T("price.coins", { n: info.price_coins }) + " · " +
+                  T("coins.balance_line", { n: bal, word: coinWord(bal, coinForms) }))
+               : T("price.stars", { n: info.price_stars || 0 })));
     main.addEventListener("click", function () {
       if (canCoins) {
         openChatWithCoins(info);
@@ -2214,7 +2203,7 @@
     });
     box.appendChild(main);
     if (canCoins && info.price_stars > 0) {
-      var alt = el("button", "q-sheet-alt", "или оплатить " + info.price_stars + " ⭐");
+      var alt = el("button", "q-sheet-alt", T("chat.or_stars", { n: info.price_stars }));
       alt.addEventListener("click", function () {
         startPurchase("chat:" + info.spread_id, function () {
           loadMe(); closePaywallAndReload();
@@ -2223,7 +2212,7 @@
       box.appendChild(alt);
     } else if (coinsOn && info.price_coins > 0) {
       box.appendChild(el("div", "cp-note",
-        "не хватает " + Math.max(0, info.price_coins - bal) + " 🌾"));
+        T("qsheet.missing", { n: Math.max(0, info.price_coins - bal) })));
     }
     log.appendChild(box);
     log.scrollTop = log.scrollHeight;
@@ -2243,7 +2232,7 @@
   }
 
   function openChatWithCoins(info) {
-    overlay(true, "Открываю диалог…");
+    overlay(true, T("chat.overlay"));
     apiFetch("/api/chat/redeem", { method: "POST", body: { spread_id: info.spread_id } })
       .then(function (res) {
         overlay(false);
@@ -2259,7 +2248,7 @@
       })
       .catch(function (err) {
         overlay(false);
-        if (err && err.status === 402) toast("Не хватает зёрен 🌾", "warn");
+        if (err && err.status === 402) toast(T("toast.coin_fail"), "warn");
         else handleError(err);
       });
   }
@@ -2273,10 +2262,10 @@
   }
 
   function updateTurns(turns, max) {
-    if (state.me && state.me.admin_bypass) { $("#chat-turns").textContent = "админ · без лимита"; return; }
+    if (state.me && state.me.admin_bypass) { $("#chat-turns").textContent = T("chat.turns_admin"); return; }
     if (turns == null || max == null) { $("#chat-turns").textContent = ""; return; }
     var left = Math.max(0, max - turns);
-    $("#chat-turns").textContent = "Осталось вопросов: " + left + " из " + max;
+    $("#chat-turns").textContent = T("chat.turns_left", { left: left, max: max });
     var exhausted = left === 0;
     $("#chat-input").disabled = exhausted;
     $("#chat-send").disabled = exhausted;
@@ -2310,12 +2299,12 @@
         // пузырь юзера, объясняем прямо в ленте и показываем финальное
         // состояние счётчика без магических чисел (QA: 9999/9999).
         userBubble.remove();
-        addBubble("system", "Лимит диалога для этого расклада исчерпан. Возвращайся завтра — или открой другой расклад.");
+        addBubble("system", T("chat.limit_note"));
         var turnsEl = $("#chat-turns");
-        if (turnsEl) turnsEl.textContent = "Лимит исчерпан";
+        if (turnsEl) turnsEl.textContent = T("chat.turns_spent");
         $("#chat-input").disabled = true;
         $("#chat-send").disabled = true;
-        toast("Достигнут лимит диалога по этому раскладу.", "warn");
+        toast(T("chat.limit_warn"), "warn");
       }
       else if (err.status === 402) {
         var d = err.detail || {};
@@ -2324,7 +2313,7 @@
         var info = d.chat || {
           spread_id: d.spread_id || (state.chat && state.chat.spreadId),
           tier: d.tier || "spread",
-          title: d.title || "Обсуждение расклада",
+          title: d.title || T("chat.title_from_server"),
           price_stars: d.price_stars || 15,
           price_coins: d.price_coins || 75,
           max_turns: d.max_turns || 10,
@@ -2339,7 +2328,7 @@
   function loadDecks() {
     var seq = navSeq;
     var list = $("#deck-list");
-    list.innerHTML = "<div class='empty-note'>Загрузка…</div>";
+    list.innerHTML = "<div class='empty-note'>" + T("loading") + "</div>";
     apiFetch("/api/decks").then(function (res) {
       if (seq !== navSeq) return;
       list.innerHTML = "";
@@ -2372,15 +2361,15 @@
         var action = el("div", "deck-action");
         if (soon) {
           // Колода анонсирована, но ещё не вышла — выбрать нельзя.
-          action.appendChild(el("span", "deck-badge soon-badge", "Скоро"));
+          action.appendChild(el("span", "deck-badge soon-badge", T("decks.soon")));
           onActivate(item, function () {
             haptic("warning");
-            toast("Карты говорят скоро…");
+            toast(T("toast.deck_select"));
           });
         } else if (d.selected) {
-          action.appendChild(el("span", "deck-badge", "✓ Выбрана"));
+          action.appendChild(el("span", "deck-badge", T("decks.selected")));
         } else if (d.owned) {
-          var use = el("button", "btn-mini", "Выбрать");
+          var use = el("button", "btn-mini", T("reader.action_select"));
           use.onclick = function () { selectDeck(d.id); };
           action.appendChild(use);
         } else {
@@ -2417,24 +2406,18 @@
       item.appendChild(thumb);
       item.appendChild(el("div", "back-name", (b.emoji ? b.emoji + " " : "") + b.name));
       var status;
-      if (b.id === backs.selected) status = el("div", "back-status ok", "\u2713 \u0412\u044b\u0431\u0440\u0430\u043d\u0430");
-      else if (b.unlocked) status = el("div", "back-status", "\u041d\u0430\u0436\u043c\u0438, \u0447\u0442\u043e\u0431\u044b \u0432\u044b\u0431\u0440\u0430\u0442\u044c");
-      else status = el("div", "back-status", "\u0415\u0449\u0451 " + b.days_left + " " + dayWord(b.days_left) + " \u043a\u0430\u043b\u0435\u043d\u0434\u0430\u0440\u0438\u043a\u0430");
+      if (b.id === backs.selected) status = el("div", "back-status ok", "\u2713 " + T("decks.selected"));
+      else if (b.unlocked) status = el("div", "back-status", T("decks.buy"));
+      else status = el("div", "back-status",
+        T("decks.back_status", { n: b.days_left, word: dayWord(b.days_left) }));
       item.appendChild(status);
       if (b.unlocked && b.id !== backs.selected) {
         onActivate(item, (function (bid) { return function () { selectBack(bid); }; })(b.id));
       } else if (!b.unlocked) {
-        onActivate(item, function () { haptic("warning"); toast("\u0420\u0443\u0431\u0430\u0448\u043a\u0430 \u043e\u0442\u043a\u0440\u043e\u0435\u0442\u0441\u044f \u043d\u0430 20-\u0439 \u0434\u0435\u043d\u044c \u043a\u0430\u043b\u0435\u043d\u0434\u0430\u0440\u0438\u043a\u0430."); });
+        onActivate(item, function () { haptic("warning"); toast(T("toast.back_locked")); });
       }
       list.appendChild(item);
     });
-  }
-
-  function dayWord(n) {
-    var m10 = n % 10, m100 = n % 100;
-    if (m10 === 1 && m100 !== 11) return "\u0434\u0435\u043d\u044c";
-    if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return "\u0434\u043d\u044f";
-    return "\u0434\u043d\u0435\u0439";
   }
 
   function selectBack(id) {
@@ -2443,10 +2426,10 @@
       .then(function () {
         loadDecks();
         loadMe();
-        toast("\u0420\u0443\u0431\u0430\u0448\u043a\u0430 \u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0430.");
+        toast(T("toast.deck_selected"));
       })
       .catch(function (err) {
-        if (err.status === 402) toast("\u042d\u0442\u0430 \u0440\u0443\u0431\u0430\u0448\u043a\u0430 \u043f\u043e\u043a\u0430 \u0437\u0430\u043a\u0440\u044b\u0442\u0430.");
+        if (err.status === 402) toast(T("toast.back_locked"));
         else handleError(err);
       });
   }
@@ -2454,9 +2437,9 @@
   function selectDeck(id) {
     haptic("light");
     apiFetch("/api/settings", { method: "POST", body: { deck: id } })
-      .then(function () { loadDecks(); loadDeckPill(); toast("Колода выбрана."); })
+      .then(function () { loadDecks(); loadDeckPill(); toast(T("toast.deck_selected")); })
       .catch(function (err) {
-        if (err.status === 402) toast("Эта колода пока закрыта.");
+        if (err.status === 402) toast(T("toast.deck_locked"));
         else handleError(err);
       });
   }
@@ -2465,11 +2448,11 @@
   function loadHistory() {
     var seq = navSeq;
     var list = $("#hist-list");
-    list.innerHTML = "<div class='empty-note'>Загрузка…</div>";
+    list.innerHTML = "<div class='empty-note'>" + T("loading") + "</div>";
     apiFetch("/api/history").then(function (res) {
       if (seq !== navSeq) return;  // человек уже на другом экране
       list.innerHTML = "";
-      if (!res.history.length) { list.innerHTML = "<div class='empty-note'>Пока нет раскладов.<br>Сделай первый на главной.</div>"; return; }
+      if (!res.history.length) { list.innerHTML = "<div class='empty-note'>" + T("history.empty") + "</div>"; return; }
       res.history.forEach(function (h) {
         var item = el("div", "hist-item");
         var top = el("div", "hist-top");
@@ -2477,7 +2460,7 @@
         top.appendChild(el("div", "hist-date", fmtDate(h.created_at)));
         if (h.interpreted === false) {
           // Куплен, но карты не перевёрнуты — явная метка, а не пустой экран.
-          top.appendChild(el("span", "hist-pending", "Не открыт"));
+          top.appendChild(el("span", "hist-pending", T("history.pending")));
         }
         if (h.verdict) top.appendChild(el("span", "verdict-dot v-" + h.verdict, ""));
         item.appendChild(top);
@@ -2490,7 +2473,7 @@
   }
 
   function openHistItem(id) {
-    overlay(true, "Открываю расклад…");
+    overlay(true, T("pending.overlay"));
     apiFetch("/api/history/" + id).then(function (row) {
       overlay(false);
       state.current = {
@@ -2511,7 +2494,7 @@
     var seq = navSeq;
     var grid = $("#coll-grid");
     if (!grid) return;
-    grid.innerHTML = "<div class='empty-note'>Загрузка…</div>";
+    grid.innerHTML = "<div class='empty-note'>" + T("loading") + "</div>";
     apiFetch("/api/collection").then(function (res) {
       if (seq !== navSeq) return;
       grid.innerHTML = "";
@@ -2563,8 +2546,8 @@
     $("#cardview-name").textContent = c.name || "";
     var meta = [];
     if (c.suit_label) meta.push(c.suit_label);
-    if (c.number) meta.push("№ " + c.number);
-    if (c.count > 1) meta.push("выпадала ×" + c.count);
+    if (c.number) meta.push(T("collection.meta_number", { n: c.number }));
+    if (c.count > 1) meta.push(T("collection.seen_meta", { n: c.count }));
     $("#cardview-meta").textContent = meta.join(" · ");
     m.hidden = false;
   }
@@ -2586,12 +2569,11 @@
       var goal = w.goal_days || 7;
       var desc;
       if (w.claimable_week && w.claimed) {
-        desc = "Итог недели готов · " + (w.claimable_label || "");
+        desc = T("week.ready", { label: w.claimable_label || "" });
       } else if (w.claimable_week && w.threshold_met_previous) {
-        desc = (w.claimable_label || "") + " · " + w.previous_count + "/7 · итог ждёт ✨";
+        desc = T("week.waiting", { label: w.claimable_label || "", n: w.previous_count });
       } else {
-        desc = "Дней с картой: " + w.current_count + "/" + goal +
-          (w.claimable_week && !w.threshold_met_previous ? "" : "");
+        desc = T("week.days", { n: w.current_count, goal: goal });
       }
       $("#week-desc").textContent = desc;
       var done = w.claimed ? 1 : (w.current_count / goal);
@@ -2608,15 +2590,57 @@
     if (pair && banner) pair.classList.toggle("pair-single", !!banner.hidden);
   }
 
-  // Карточка-заголовок недели: даты и счёт. Ровно 7 дней включительно
-  // (`04.10 – 10.10`) — диапазон приходит с сервера, фронт его не склеивает.
-  function weekHeadBlock(label, count, minDays, extraClass) {
-    var box = el("div", "week-head" + (extraClass ? " " + extraClass : ""));
-    box.appendChild(el("div", "week-head-title", label || ""));
-    if (count != null) {
-      box.appendChild(el("div", "week-head-count",
-        count + " из 7 карт" + (count >= minDays ? " · хватает для итога" : "")));
-    }
+  // Единый блок недели: даты + счёт + анимированная шкала + подсказка.
+  // Раньше это были три отдельные плашки (week-head, week-progress,
+  // week-hint), которые дублировали друг друга («N из 7», «X из 7 карт»,
+  // «Собрано...») и занимали пол-экрана. Теперь — одна карточка.
+  function weekCard(w, opts) {
+    opts = opts || {};
+    var goal = w.goal_days || 7;
+    var min = w.min_days || 5;
+    var label = opts.label != null ? opts.label : w.current_label;
+    var count = opts.count != null ? opts.count : w.current_count;
+    var n = Math.max(0, Math.min(Number(count) || 0, goal));
+    var decorated = !opts.plain;
+
+    var box = el("div", "week-card" + (n >= min ? " done" : "") + (opts.plain ? " plain" : ""));
+
+    // Верх: даты и счёт. Одна строка — без дублирования числа.
+    var top = el("div", "wc-top");
+    var titles = el("div", "wc-titles");
+    titles.appendChild(el("div", "wc-title", label || ""));
+    titles.appendChild(el("div", "wc-sub",
+      T("week.progress_value", { n: n, goal: goal })));
+    top.appendChild(titles);
+    box.appendChild(top);
+
+    if (!decorated) return box;
+
+    var track = el("div", "wc-track");
+    var fill = el("span", "wc-fill");
+    track.appendChild(fill);
+    box.appendChild(track);
+
+    var marks = el("div", "wc-marks");
+    var minMark = el("span", "wc-mark wc-mark-min", T("week.progress_min", { n: min }));
+    minMark.style.left = Math.round((min / goal) * 100) + "%";
+    var goalMark = el("span", "wc-mark wc-mark-goal", T("week.progress_goal", { n: goal }));
+    goalMark.style.left = "100%";
+    marks.appendChild(minMark);
+    marks.appendChild(goalMark);
+    box.appendChild(marks);
+
+    box.appendChild(el("div", "wc-hint",
+      n >= min ? T("week.progress_done")
+               : T("week.hint", { min: min, goal: goal })));
+
+    // Ширину ставим на следующем кадре: иначе transition не сработает
+    // (элемент создаётся с 0% и браузер не видит изменения).
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        fill.style.width = Math.round((n / goal) * 100) + "%";
+      });
+    });
     return box;
   }
 
@@ -2631,10 +2655,10 @@
 
     var btn = el("button", "btn-premium week-cta");
     btn.innerHTML = canCoins
-      ? '<span class="bp-ico">🌾</span><span class="bp-label">Получить итог</span>' +
-        '<span class="bp-price">за ' + priceCoins + ' 🌾 · баланс ' + bal + ' 🌾</span>'
-      : '<span class="bp-ico">⭐</span><span class="bp-label">Получить итог</span>' +
-        '<span class="bp-price">за ' + priceStars + ' ⭐</span>';
+      ? '<span class="bp-ico">🌾</span><span class="bp-label">' + T("week.get_free") + '</span>' +
+        '<span class="bp-price">' + T("week.get_coins", { coins: priceCoins, bal: bal }) + '</span>'
+      : '<span class="bp-ico">⭐</span><span class="bp-label">' + T("week.get_free") + '</span>' +
+        '<span class="bp-price">' + T("week.get_stars", { stars: priceStars }) + '</span>';
     btn.onclick = function () {
       // Основная кнопка делает РОВНО то, что написано: зёрна → redeem,
       // звёзды → инвойс. Молчаливого списания нет.
@@ -2644,19 +2668,18 @@
     wrap.appendChild(btn);
 
     if (canCoins) {
-      var alt = el("button", "q-sheet-alt", "или оплатить " + priceStars + " ⭐");
+      var alt = el("button", "q-sheet-alt", T("week.or_stars", { n: priceStars }));
       alt.onclick = function () { weekPayStars(w, onDone); };
       wrap.appendChild(alt);
     } else if (coinsOn && priceCoins > 0) {
       var need = Math.max(0, priceCoins - bal);
-      wrap.appendChild(el("div", "week-locked-note",
-        "не хватает " + need + " 🌾 — можно оплатить звёздами"));
+      wrap.appendChild(el("div", "week-locked-note", T("week.missing", { n: need })));
     }
     return wrap;
   }
 
   function weekRedeem(w, onDone) {
-    overlay(true, "Открываю итог недели…");
+    overlay(true, T("week.overlay_open"));
     apiFetch("/api/week/redeem", { method: "POST", body: { week: w.claimable_week } })
       .then(function () {
         overlay(false); haptic("success");
@@ -2666,9 +2689,9 @@
         overlay(false);
         if (err.status === 402) {
           var d = err.detail || {};
-          toast("Не хватает зёрен: нужно " + (d.price || w.price_coins) + " 🌾.", "err");
+          toast(T("week.coin_fail", { n: d.price || w.price_coins }), "err");
         } else if (err.status === 409) {
-          toast("Окно итога уже закрыто — смотри текущую неделю.");
+          toast(T("week.window_closed"));
           if (onDone) onDone();
         } else {
           handleError(err);
@@ -2685,84 +2708,84 @@
   function loadWeek() {
     var seq = navSeq;
     var body = $("#week-body");
-    body.innerHTML = "<div class='empty-note'>Загрузка…</div>";
+    body.innerHTML = "<div class='empty-note'>" + T("loading") + "</div>";
     apiFetch("/api/week").then(function (w) {
       if (seq !== navSeq) return;
       body.innerHTML = "";
+      var goal = w.goal_days || 7;
 
       // 1) Прошлая неделя в окне догона и итог уже забран → перечитать.
       if (w.claimable_week && w.claimed) {
-        body.appendChild(weekHeadBlock(w.claimable_label, w.previous_count, w.min_days));
+        body.appendChild(weekCard(w, {
+          label: w.claimable_label, count: w.previous_count, plain: true
+        }));
         var info = el("div", "week-summary");
-        info.textContent = w.summary || "Итог недели уже получен.";
+        info.textContent = w.summary || T("week.already_received");
         body.appendChild(info);
-        body.appendChild(el("div", "week-locked-note",
-          "Итог выдаётся один раз в неделю и не перетрактовывается."));
-        body.appendChild(el("div", "week-section-label", "Эта неделя"));
-        body.appendChild(weekHeadBlock(w.current_label, w.current_count, w.min_days));
-        body.appendChild(el("div", "week-locked-note",
-          "Собрано " + w.current_count + " из 5 карт. Итог откроется в понедельник."));
+        body.appendChild(el("div", "week-locked-note", T("week.bought_once")));
+        body.appendChild(el("div", "week-section-label", T("week.current_week")));
+        body.appendChild(weekCard(w, {
+          label: w.current_label, count: w.current_count
+        }));
         return;
       }
 
       // 2) Прошлая неделя доступна (Пн–Ср) и карт хватает.
       if (w.claimable_week && w.threshold_met_previous) {
-        body.appendChild(weekHeadBlock(w.claimable_label, w.previous_count, w.min_days));
+        body.appendChild(weekCard(w, {
+          label: w.claimable_label, count: w.previous_count, plain: true
+        }));
         body.appendChild(el("div", "week-deadline",
-          "Доступно " + (w.grace_deadline || "до среды 23:59") + "."));
+          T("week.deadline", { deadline: w.grace_deadline || "" })));
 
         if (w.unlocked) {
           // Бесплатные попытки / Premium / уже куплено.
           var hint = w.is_premium
-            ? "Входит в Premium."
+            ? T("week.in_premium")
             : (w.free_claims_left > 0
-                ? "Бесплатных итогов осталось: " + w.free_claims_left + "."
-                : "Доступ уже открыт.");
+                ? T("week.free_left", { n: w.free_claims_left })
+                : T("week.open"));
           body.appendChild(el("div", "week-locked-note", hint));
           var getBtn = el("button", "btn-premium week-cta");
           getBtn.innerHTML = '<span class="bp-ico">🌙</span>' +
-            '<span class="bp-label">Получить итог</span><span class="bp-price">бесплатно</span>';
+            '<span class="bp-label">' + T("week.get_free") + '</span>' +
+            '<span class="bp-price">' + T("price.free") + '</span>';
           getBtn.onclick = function () { claimWeek(); };
           body.appendChild(getBtn);
         } else {
           body.appendChild(weekPurchaseButton(w, loadWeek));
         }
 
-        body.appendChild(el("div", "week-section-label", "Эта неделя"));
-        body.appendChild(weekHeadBlock(w.current_label, w.current_count, w.min_days));
+        body.appendChild(el("div", "week-section-label", T("week.current_week")));
+        body.appendChild(weekCard(w, {
+          label: w.current_label, count: w.current_count
+        }));
         return;
       }
 
-      // 3) Окно закрыто / нет 5 карт: текущая неделя + спокойная строка.
-      body.appendChild(weekHeadBlock(w.current_label, w.current_count, w.min_days));
-      body.appendChild(el("div", "week-locked-note",
-        "Собрано " + w.current_count + " из " + w.min_days +
-        " карт. Итог откроется в понедельник."));
+      // 3) Окно закрыто / нет 5 карт: одна карточка недели целиком.
       if (w.grace_open && w.previous_count > 0 && !w.threshold_met_previous) {
         // Пн–Ср, но на прошлой неделе не хватило — без чувства вины.
         body.appendChild(el("div", "week-info-line",
-          "На прошлой неделе (" + w.previous_label + ") было " +
-          w.previous_count + "/7 карт — для итога нужно минимум " + w.min_days + "."));
+          T("week.previous_short", {
+            label: w.previous_label, n: w.previous_count, min: w.min_days
+          })));
       }
-      var wi = w.info || {};
-      if (wi.model) {
-        body.appendChild(el("div", "week-locked-note",
-          "Модель: " + wi.model + " · первый " + (wi.free_limit || 2) +
-          " итога — бесплатно, дальше входит в Premium или " +
-          (wi.price_stars || 10) + " ⭐ / " + (wi.price_coins || 50) + " 🌾."));
-      }
+      body.appendChild(weekCard(w, {
+        label: w.current_label, count: w.current_count
+      }));
     }).catch(handleError);
   }
 
   function claimWeek() {
-    overlay(true, "Собираю итог недели…");
+    overlay(true, T("week.overlay_claim"));
     apiFetch("/api/week/claim", { method: "POST" }).then(function (res) {
       overlay(false); haptic("success"); loadWeek(); loadWeekBanner();
     }).catch(function (err) {
       overlay(false);
-      if (err.status === 409) { toast("Итог уже получен или окно закрылось."); loadWeek(); }
-      else if (err.status === 400) toast("За эту неделю не хватает карт для итога.");
-      else if (err.status === 402) { toast("Бесплатные итоги закончились."); loadWeek(); }
+      if (err.status === 409) { toast(T("week.already_claimed")); loadWeek(); }
+      else if (err.status === 400) toast(T("week.too_few"));
+      else if (err.status === 402) { toast(T("week.not_enough_stars")); loadWeek(); }
       else handleError(err);
     });
   }
@@ -2874,9 +2897,12 @@
     uk: { name: "\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430", flag: "\uD83C\uDDFA\uD83C\uDDE6" }
   };
 
-  // Ключ → переводы. Ключи ставятся в разметке через data-i18n.
-  // Русские значения дублируют текст в HTML — это намеренно:
-  // без JS интерфейс остаётся читаемым, а не пустым.
+  // Рантайм перевода живёт в js/i18n.js (грузится ДО app.js). Здесь только
+  // тонкая обёртка: остальной код зовёт T()/tr() и не думает, откуда строка.
+  var I = window.TAROT_I18N || null;
+
+  // Ключ → переводы для СТАТИЧЕСКОЙ разметки (data-i18n). Динамические строки
+  // идут через I.t; этот словарь держим ради html-разметки и совместимости.
   var UI_STRINGS = {
     "ui.language":      { ru: "\u042f\u0437\u044b\u043a", en: "Language", uk: "\u041c\u043e\u0432\u0430" },
     "ui.language_hint": {
@@ -2960,6 +2986,27 @@
     return LANG_META[code] ? code : LANG_FALLBACK;
   }
 
+  // Перевод динамических строк. Единая точка: код страниц зовёт T("ключ").
+  function T(key, vars) {
+    if (I && I.has(key)) return I.t(key, langCode(), vars);
+    // Фоллбэк на старый словарь статики, если ключ ещё не перенесён.
+    var row = UI_STRINGS[key];
+    return row ? (row[langCode()] || row[LANG_FALLBACK] || "") : "";
+  }
+  // Счётные слова (день/дня/дней и т.п.) с учётом языка.
+  function dayWord(n) {
+    return I ? I.dayWord(n, langCode()) : "";
+  }
+  function cardWord(n) {
+    return I ? I.cardWord(n, langCode()) : "";
+  }
+  function deckPlural(n) {
+    return I ? I.deckWord(n, langCode()) : "";
+  }
+  function localeCode() {
+    return I ? I.locale(langCode()) : "ru-RU";
+  }
+
   function tr(key, code) {
     var row = UI_STRINGS[key];
     if (!row) return null;
@@ -2978,24 +3025,59 @@
   function applyLang(code) {
     var use = LANG_META[code] ? code : LANG_FALLBACK;
     try { document.documentElement.setAttribute("lang", use); } catch (e) {}
+    // Сначала новый рантайм (он знает больше ключей), затем старый словарь —
+    // так статичные data-i18n переводятся одинаково с динамикой.
+    function lookup(key) {
+      if (I && I.has(key)) return I.t(key, use);
+      return tr(key, use);
+    }
     var nodes = document.querySelectorAll("[data-i18n]");
     for (var i = 0; i < nodes.length; i++) {
       var key = nodes[i].getAttribute("data-i18n");
-      var val = tr(key, use);
-      if (val !== null) nodes[i].textContent = val;
+      var val = lookup(key);
+      if (val !== null && val !== "") nodes[i].textContent = val;
     }
     var phs = document.querySelectorAll("[data-i18n-ph]");
     for (var j = 0; j < phs.length; j++) {
-      var pval = tr(phs[j].getAttribute("data-i18n-ph"), use);
-      if (pval !== null) phs[j].setAttribute("placeholder", pval);
+      var pval = lookup(phs[j].getAttribute("data-i18n-ph"));
+      if (pval) phs[j].setAttribute("placeholder", pval);
     }
     var arias = document.querySelectorAll("[data-i18n-aria]");
     for (var k = 0; k < arias.length; k++) {
-      var aval = tr(arias[k].getAttribute("data-i18n-aria"), use);
-      if (aval !== null) arias[k].setAttribute("aria-label", aval);
+      var aval = lookup(arias[k].getAttribute("data-i18n-aria"));
+      if (aval) arias[k].setAttribute("aria-label", aval);
     }
     var cur = $("#lang-current");
     if (cur) cur.textContent = LANG_META[use].name;
+    try { document.title = T("seo.title"); } catch (e) {}
+    // Статичная разметка переведена. Динамические блоки (каталог, звание,
+    // премиум, календарь, настройки) рендерятся из JS и сами читают T() —
+    // их перерисовываем здесь, иначе смена языка «залипает» на старом тексте.
+    if (!applyingLang) {
+      applyingLang = true;
+      try { rerenderForLang(); } finally { applyingLang = false; }
+    }
+  }
+
+  // Защита от рекурсии: renderSettings() сам зовёт applyLang в конце.
+  var applyingLang = false;
+
+  // Перерисовать всё, что построено из JS на текущем языке. Дёшево и
+  // идемпотентно: вызывается при старте (loadMe) и при явной смене языка.
+  function rerenderForLang() {
+    if (!state.me) return;
+    try { refreshThemeGlyphs(); } catch (e) {}
+    try { if (state.catalog && state.catalog.length) renderCatalog(); } catch (e) {}
+    try { renderRank(state.me.rank); } catch (e) {}
+    try { renderPremium(state.me); } catch (e) {}
+    try { renderReaderPill(state.me.interpreter); } catch (e) {}
+    try { $("#admin-badge").hidden = !state.me.is_admin; } catch (e) {}
+    try { renderDayHero(); } catch (e) {}
+    try { if (state.current) renderTable(state.current, { done: !!state.current.done }); } catch (e) {}
+    try {
+      var settings = $("#screen-settings");
+      if (settings && settings.classList.contains("active")) renderSettings();
+    } catch (e) {}
   }
 
   function closeLangMenu() {
@@ -3081,13 +3163,13 @@
     tpickInit($("#fb-picker"), state.me.feedback_time || "21:00");
     var tzh = $("#tz-hint");
     if (tzh) {
-      tzh.textContent = "Время по твоему часовому поясу (" + tzLabel() + ")"
-        + (state.me.daily_time ? "" : " · напоминание сейчас выключено");
+      tzh.textContent = T("settings.tz_hint", { tz: tzLabel() })
+        + (state.me.daily_time ? "" : T("settings.tz_off"));
     }
     var fbh = $("#fb-hint");
     var win = state.me.feedback_window;
     if (fbh && win) {
-      fbh.textContent = "Приходит вечером. Допустимое окно: " + win.start + "–" + win.end + ".";
+      fbh.textContent = T("settings.fb_hint", { start: win.start, end: win.end });
     }
     $("#weekly-toggle").checked = state.me.weekly_summary !== false;
     renderLangSelect();
@@ -3129,7 +3211,7 @@
     btn.appendChild(fillIcon(el("div", "spread-ico"), s.key, spreadGlyph(s.key, s.emoji)));
     var body = el("div", "spread-body");
     body.appendChild(el("div", "spread-name", shortName(s)));
-    body.appendChild(el("div", "spread-desc", spreadSub(s) || (s.label + " · " + s.n + cardWord(s.n))));
+    body.appendChild(el("div", "spread-desc", spreadSub(s) || (s.label + " · " + s.n + " " + cardWord(s.n))));
     btn.appendChild(body);
     btn.addEventListener("click", function () { selectManualSpread(s.key); });
     return btn;
@@ -3171,7 +3253,7 @@
     var positions = manualState.meta.positions || [];
     manualState.cards.forEach(function (c, i) {
       var slot = el("div", "mslot");
-      slot.appendChild(el("div", "mslot-pos", positions[i] || ("Карта " + (i + 1))));
+      slot.appendChild(el("div", "mslot-pos", positions[i] || T("manual.slot", { n: i + 1 })));
       var row = el("div", "mslot-row");
       var pick = el("button", "mslot-pick" + (c ? " filled" : ""));
       if (c) {
@@ -3179,12 +3261,12 @@
         pick.appendChild(el("span", "mslot-emoji", base.emoji || "🃏"));
         pick.appendChild(el("span", "mslot-name", base.name || c.id));
       } else {
-        pick.textContent = "+ выбрать карту";
+        pick.textContent = T("manual.pick");
       }
       pick.onclick = function () { openPicker(i); };
       row.appendChild(pick);
       var orient = el("button", "mslot-orient" + (c && c.reversed ? " rev" : ""));
-      orient.textContent = c ? (c.reversed ? "⇅ перевёрнутая" : "↑ прямая") : "↑ прямая";
+      orient.textContent = c ? (c.reversed ? T("manual.orient.reversed") : T("manual.orient.upright")) : T("manual.orient.upright");
       orient.disabled = !c;
       if (c) orient.onclick = function () { manualState.cards[i].reversed = !manualState.cards[i].reversed; haptic("light"); renderManualSlots(); };
       row.appendChild(orient);
@@ -3208,7 +3290,7 @@
 
   function openPicker(idx) {
     manualState.editing = idx;
-    overlay(true, "Загружаю карты…");
+    overlay(true, T("manual.overlay_cards"));
     ensureCards().then(function () {
       overlay(false);
       pickerFilter = "all";
@@ -3224,7 +3306,7 @@
   function buildPickerSuits() {
     var wrap = $("#picker-suits");
     wrap.innerHTML = "";
-    var all = el("button", "psuit" + (pickerFilter === "all" ? " active" : ""), "Все");
+    var all = el("button", "psuit" + (pickerFilter === "all" ? " active" : ""), T("manual.all"));
     all.onclick = function () { pickerFilter = "all"; buildPickerSuits(); renderPicker(); };
     wrap.appendChild(all);
     (cardsCatalog.suits || []).forEach(function (su) {
@@ -3249,12 +3331,12 @@
         var b = el("button", "pcard" + (used[c.id] ? " used" : ""));
         b.appendChild(el("span", "pcard-emoji", c.emoji || "🃏"));
         b.appendChild(el("span", "pcard-name", c.name || c.id));
-        if (used[c.id]) { b.disabled = true; b.title = "Уже выбрана"; }
+        if (used[c.id]) { b.disabled = true; b.title = T("manual.used"); }
         else b.onclick = function () { pickCard(c); };
         grid.appendChild(b);
       });
     });
-    if (!shown) grid.appendChild(el("div", "empty-note", "Ничего не найдено."));
+    if (!shown) grid.appendChild(el("div", "empty-note", T("manual.not_found")));
   }
 
   function pickCard(c) {
@@ -3268,10 +3350,10 @@
 
   function submitManual() {
     if (!manualState) return;
-    if (!manualState.cards.every(function (c) { return !!c; })) { toast("Выбери все карты расклада."); return; }
+    if (!manualState.cards.every(function (c) { return !!c; })) { toast(T("manual.choose_all")); return; }
     var cards = manualState.cards.map(function (c) { return { id: c.id, reversed: !!c.reversed }; });
     var q = ($("#manual-q").value || "").trim() || null;
-    overlay(true, "Читаю расклад…");
+    overlay(true, T("manual.overlay_reading"));
     apiFetch("/api/spread/manual", { method: "POST", body: { type: manualState.type, question: q, cards: cards } })
       .then(function (res) {
         overlay(false);
@@ -3294,17 +3376,17 @@
           haptic("error");
           var dd = err.detail || {};
           if (dd.product) {
-            toast("Лимит исчерпан. Оплатить расклад за ⭐ " + (dd.price_stars || "") + "?", "warn");
+            toast(T("manual.limit_stars", { n: dd.price_stars || "" }), "warn");
             offerPurchase(dd, function () { submitManual(); });
           } else {
-            toast("Лимит на сегодня исчерпан. Сброс в 00:00 UTC.", "warn");
+            toast(T("manual.limit_day"), "warn");
           }
         }
         else if (err.status === 400) {
           var d = err.detail || {};
-          if (d.error === "duplicate_cards") toast("Карты не должны повторяться.", "err");
-          else if (d.error === "card_count") toast("Выбери все карты расклада.");
-          else toast("Проверь выбранные карты.");
+          if (d.error === "duplicate_cards") toast(T("manual.dup_cards"), "err");
+          else if (d.error === "card_count") toast(T("manual.wrong_count"));
+          else toast(T("manual.fail"));
         } else handleError(err);
       });
   }
@@ -3312,14 +3394,14 @@
   // ========================================================
   //  CALENDAR (карты дня)
   // ========================================================
-  var WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+  var WEEKDAYS = I ? I.weekdays(langCode()) : ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
   var calState = null;   // последний ответ /api/calendar — нужен листу награды
 
   function loadCalendar() {
     var seq = navSeq;
     var grid = $("#cal-grid");
-    grid.innerHTML = "<div class='empty-note'>Загрузка…</div>";
+    grid.innerHTML = "<div class='empty-note'>" + T("loading") + "</div>";
     apiFetch("/api/calendar?days=35").then(function (res) {
       if (seq !== navSeq) return;
       calState = res;
@@ -3327,7 +3409,7 @@
       renderUpcoming(res);
       var byDay = {};
       (res.days || []).forEach(function (d) { byDay[d.day] = d; });
-      WEEKDAYS.forEach(function (w) { grid.appendChild(el("div", "cal-wd", w)); });
+      (I ? I.weekdays(langCode()) : WEEKDAYS).forEach(function (w) { grid.appendChild(el("div", "cal-wd", w)); });
       var today = new Date(res.today + "T00:00:00Z");
       var days = [];
       for (var i = 34; i >= 0; i--) days.push(new Date(today.getTime() - i * 86400000));
@@ -3336,13 +3418,13 @@
       days.forEach(function (dt) {
         var key = dt.toISOString().slice(0, 10);
         var info = byDay[key];
-        var cell = el("div", "cal-cell" + (info && info.card ? " has" : "") + (info && info.locked ? " locked" : "") + (info && info.verdict ? " v-" + info.verdict : ""));
+        var cell = el("div", "cal-cell" + (info && info.card ? " has" : "") + (info && info.locked ? " locked" : "") + (info && info.fallback ? " fallback" : "") + (info && info.verdict ? " v-" + info.verdict : ""));
         if (key === res.today) cell.classList.add("today");
         cell.appendChild(el("div", "cal-num", String(dt.getUTCDate())));
         if (info && info.card) {
           cell.appendChild(el("div", "cal-emoji", info.card.emoji || "🃏"));
           if (info.locked) cell.appendChild(el("div", "cal-lock", "🔒"));
-          cell.title = (info.card.name || "") + (info.card.reversed ? " (перевёрнутая)" : "");
+          cell.title = (info.card.name || "") + (info.card.reversed ? T("calendar.reversed_suffix") : "");
           if (info.spread_id) {
             cell.classList.add("clickable");
             onActivate(cell, (function (sid) { return function () { haptic("light"); openHistItem(sid); }; })(info.spread_id));
@@ -3369,22 +3451,14 @@
     if (!list.length) { box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
     box.innerHTML = "";
-    box.appendChild(el("div", "cal-up-title", "Скоро"));
+    box.appendChild(el("div", "cal-up-title", T("calendar.soon")));
     list.forEach(function (u) {
       var row = el("div", "cal-up-row");
       row.appendChild(el("span", "cal-up-emoji", u.emoji || "✨"));
       row.appendChild(el("span", "cal-up-name", u.title || ""));
-      row.appendChild(el("span", "cal-up-in", "через " + u.in_days + " " + dayWord(u.in_days)));
+      row.appendChild(el("span", "cal-up-in", T("calendar.in_days", { n: u.in_days, word: dayWord(u.in_days) })));
       box.appendChild(row);
     });
-  }
-
-  function dayWord(n) {
-    var n100 = Math.abs(n) % 100, n1 = n100 % 10;
-    if (n100 > 10 && n100 < 20) return "дней";
-    if (n1 === 1) return "день";
-    if (n1 > 1 && n1 < 5) return "дня";
-    return "дней";
   }
 
   // ---- Лист награды ----
@@ -3414,19 +3488,19 @@
       txt.appendChild(el("div", "rw-desc", r.desc || ""));
       row.appendChild(txt);
       if (r.claimed) {
-        row.appendChild(el("div", "rw-state", "Получено"));
+        row.appendChild(el("div", "rw-state", T("calendar.received")));
       } else if (r.claimable) {
-        var btn = el("button", "btn-mini", "Забрать");
+        var btn = el("button", "btn-mini", T("calendar.claim"));
         btn.onclick = function () { claimReward(day, r.key, btn); };
         row.appendChild(btn);
       } else {
         // Окно в CLAIM_GRACE_DAYS дней — чтобы награды не копились годами.
-        row.appendChild(el("div", "rw-state", "Сгорело"));
+        row.appendChild(el("div", "rw-state", T("calendar.burned")));
       }
       body.appendChild(row);
     });
     if (info.spread_id) {
-      var open = el("button", "btn-mini ghost", "Открыть расклад");
+      var open = el("button", "btn-mini ghost", T("calendar.open_spread"));
       open.onclick = function () { closeRewardSheet(); openHistItem(info.spread_id); };
       body.appendChild(open);
     }
@@ -3444,16 +3518,16 @@
       .then(function (res) {
         haptic("success");
         if (res.kind === "coins") toast("+" + res.amount + " 🌾");
-        else toast((res.emoji || "🎁") + " " + (res.title || "Награда твоя"));
+        else toast((res.emoji || "🎁") + " " + (res.title || T("calendar.reward_fallback")));
         if (res.coins) renderCoins(res.coins);
         if (state.me && res.backs) state.me.backs = res.backs;
         closeRewardSheet();
         loadCalendar();
       })
       .catch(function (err) {
-        if (btn) { btn.disabled = false; btn.textContent = "Забрать"; }
-        if (err.status === 400) toast("За этот день уже поздно или нет карты дня.");
-        else if (err.status === 409) { toast("Награда уже забрана."); loadCalendar(); }
+        if (btn) { btn.disabled = false; btn.textContent = T("calendar.claim"); }
+        if (err.status === 400) toast(T("calendar.late"));
+        else if (err.status === 409) { toast(T("calendar.already_claimed")); loadCalendar(); }
         else handleError(err);
       });
   }
@@ -3489,12 +3563,12 @@
       if (sub) {
         var bal = coins.balance || 0;
         if (bal > 0) {
-          sub.textContent = "У тебя " + bal + " " + (coinWord(bal, coins.forms) || "зёрен") + " · ими можно оплатить расклад";
+          sub.textContent = T("quests.balance_line", { n: bal, word: coinWord(bal, coins.forms) || T("coins.head_label") });
         } else if (questsOn) {
-          sub.textContent = "Выполняй задания — получай зёрна";
+          sub.textContent = T("coins.sub_quests");
         } else {
           // Честно: за утреннюю карту зёрен нет, только за фидбэк и календарь.
-          sub.textContent = "Зёрна за вечерний фидбэк и календарь наград";
+          sub.textContent = T("coins.sub_obtain");
         }
       }
     }
@@ -3505,10 +3579,10 @@
   // откуда берутся зёрна и прайс раскладов. Никакого курса «5 🌾 = 1 ⭐»:
   // в интерфейсе это две независимые шкалы.
   var PRICE_TITLES = {
-    spread_one: "Одна карта",
-    spread_three: "Три карты",
-    spread_cross4: "Крест (4)",
-    spread_cross5: "Крест (5)"
+    spread_one: "coins.price_title.one",
+    spread_three: "coins.price_title.three",
+    spread_cross4: "coins.price_title.cross4",
+    spread_cross5: "coins.price_title.cross5"
   };
 
   function fillPriceChips(container, pricesMap) {
@@ -3518,7 +3592,7 @@
     Object.keys(PRICE_TITLES).forEach(function (k) {
       if (!p[k]) return;
       var chip = el("div", "qprice");
-      chip.appendChild(el("span", "qprice-name", PRICE_TITLES[k]));
+      chip.appendChild(el("span", "qprice-name", T(PRICE_TITLES[k])));
       chip.appendChild(el("span", "qprice-cost", "🌾 " + p[k]));
       container.appendChild(chip);
     });
@@ -3529,7 +3603,7 @@
     var forms = coins.forms || {};
     var bal = coins.balance || 0;
     var balEl = $("#coins-help-balance"); if (balEl) balEl.textContent = String(bal);
-    var wordEl = $("#coins-help-word"); if (wordEl) wordEl.textContent = coinWord(bal, forms) || "зёрен";
+    var wordEl = $("#coins-help-word"); if (wordEl) wordEl.textContent = coinWord(bal, forms) || T("coins.head_label");
     fillPriceChips($("#coins-help-prices"), coins.prices || {});
   }
 
@@ -3537,12 +3611,12 @@
   function loadQuests() {
     var seq = navSeq;
     var list = $("#quests-list");
-    if (list) list.innerHTML = "<div class='empty-note'>Загружаю задания…</div>";
+    if (list) list.innerHTML = "<div class='empty-note'>" + T("load.quests") + "</div>";
     apiFetch("/api/quests").then(function (res) {
       if (seq !== navSeq) return;
       renderQuests(res);
     }).catch(function (err) {
-      if (list) list.innerHTML = "<div class='empty-note'>Не удалось загрузить задания.</div>";
+      if (list) list.innerHTML = "<div class='empty-note'>" + T("load.quests_fail") + "</div>";
       handleError(err);
     });
   }
@@ -3553,7 +3627,7 @@
     var forms = coins.forms || {};
     var bal = coins.balance || 0;
     var balEl = $("#quests-balance"); if (balEl) balEl.textContent = String(bal);
-    var wordEl = $("#quests-balance-word"); if (wordEl) wordEl.textContent = coinWord(bal, forms) || "зёрен";
+    var wordEl = $("#quests-balance-word"); if (wordEl) wordEl.textContent = coinWord(bal, forms) || T("coins.head_label");
 
     var prices = $("#quests-prices");
     if (prices) {
@@ -3568,8 +3642,8 @@
       // Экран не должен выглядеть пустым: объясняем, что идёт подготовка,
       // и не отправляем человека в тупик с надписью «заданий нет».
       var note = res.active
-        ? "Заданий пока нет. Загляни позже 🌱"
-        : "Тропа Гуся скоро откроется: задания и зёрна уже готовятся. Заходи позже 🌱";
+        ? T("quests.none")
+        : T("quests.soon");
       list.innerHTML = "<div class='empty-note'>" + note + "</div>";
       if (prices) prices.hidden = !res.active;
       var head = $(".quests-coins-head");
@@ -3598,13 +3672,13 @@
     card.appendChild(head);
 
     var foot = el("div", "quest-foot");
-    if (q.freq === "daily") foot.appendChild(el("span", "quest-tag", "Каждый день"));
-    if (q.kind === "temporary") foot.appendChild(el("span", "quest-tag temp", "Временное"));
+    if (q.freq === "daily") foot.appendChild(el("span", "quest-tag", T("quests.tag_daily")));
+    if (q.kind === "temporary") foot.appendChild(el("span", "quest-tag temp", T("quests.tag_temp")));
     if (foot.childNodes.length) card.appendChild(foot);
 
     var btn = el("button", "quest-btn");
     if (q.done) {
-      btn.textContent = q.freq === "daily" ? "✓ Сегодня получено" : "✓ Получено";
+      btn.textContent = q.freq === "daily" ? "✓ " + T("quests.done_today") : "✓ " + T("quests.done");
       btn.disabled = true;
       card.appendChild(btn);
       return card;
@@ -3616,30 +3690,30 @@
       var input = el("input", "quest-code-input");
       input.type = "text";
       input.maxLength = 64;
-      input.placeholder = "Кодовое слово из видео";
+      input.placeholder = T("quests.placeholder_video");
       var wait = q.min_wait_sec || delay;
       if (q.status === "started") {
         codeWrap.appendChild(input);
         card.appendChild(codeWrap);
-        btn.textContent = "Проверить и забрать 🌾 " + (q.reward || 0);
+        btn.textContent = T("quests.verify", { n: q.reward || 0 });
         btn.onclick = function () { claimQuest(q, btn, input.value); };
       } else {
-        btn.textContent = "Открыть видео";
+        btn.textContent = T("quests.open_video");
         btn.onclick = function () {
           if (q.url) { try { (TG && TG.openLink) ? TG.openLink(q.url) : window.open(q.url, "_blank"); } catch (e) {} }
           codeWrap.appendChild(input);
           card.appendChild(codeWrap);
           startQuest(q, btn, wait, function () {
-            btn.textContent = "Проверить и забрать 🌾 " + (q.reward || 0);
+            btn.textContent = T("quests.verify", { n: q.reward || 0 });
             btn.onclick = function () { claimQuest(q, btn, input.value); };
           });
         };
       }
     } else if (q.verify === "trust") {
-      btn.textContent = "Забрать 🌾 " + (q.reward || 0);
+      btn.textContent = T("quests.claim_coins", { n: q.reward || 0 });
       btn.onclick = function () { claimQuest(q, btn); };
     } else {
-      btn.textContent = q.status === "started" ? ("Забрать 🌾 " + (q.reward || 0)) : "Открыть";
+      btn.textContent = q.status === "started" ? T("quests.claim_coins", { n: q.reward || 0 }) : T("quests.open");
       btn.onclick = function () {
         if (btn.dataset.ready === "1" || q.status === "started") { claimQuest(q, btn); return; }
         if (q.url) { try { (TG && TG.openLink) ? TG.openLink(q.url) : window.open(q.url, "_blank"); } catch (e) {} }
@@ -3654,7 +3728,7 @@
     apiFetch("/api/quests/start", { method: "POST", body: { id: q.id } }).catch(function () {});
     var left = delay;
     btn.disabled = true;
-    btn.textContent = "Подожди " + left + "с…";
+    btn.textContent = T("quests.wait", { n: left });
     // Интервал в реестре экрана: при уходе со страницы заданий showScreen()
     // очистит его — перестанет тикать и мутировать отсоединённую от DOM кнопку.
     var timer = trackTimer(setInterval(function () {
@@ -3664,9 +3738,9 @@
         untrackTimer(timer);
         btn.disabled = false;
         btn.dataset.ready = "1";
-        btn.textContent = "Забрать 🌾 " + (q.reward || 0);
+        btn.textContent = T("quests.claim_coins", { n: q.reward || 0 });
         if (onReady) onReady();
-      } else { btn.textContent = "Подожди " + left + "с…"; }
+      } else { btn.textContent = T("quests.wait", { n: left }); }
     }, 1000));
   }
 
@@ -3683,26 +3757,26 @@
       btn.disabled = false;
       var d = err && err.detail;
       if (err && err.status === 425 && d && d.error === "too_soon") {
-        toast("Ещё чуть-чуть — подожди " + (d.wait_sec || 1) + "с.");
+        toast(T("quests.too_early_n", { n: (d.wait_sec || 1) }));
       } else if (err && err.status === 425 && d && d.error === "not_subscribed") {
-        toast("Не вижу подписки. Подпишись и нажми снова.", "err");
+        toast(T("quests.need_sub"), "err");
       } else if (err && err.status === 503 && d && d.error === "verification_unavailable") {
-        toast("Не смог проверить подписку — это на нашей стороне. Попробуй позже.", "err");
+        toast(T("quests.check_fail"), "err");
       } else if (err && err.status === 503 && d && d.error === "quest_not_configured") {
-        toast("Задание пока не настроено. Загляни позже.", "err");
+        toast(T("quests.unavailable"), "err");
       } else if (err && err.status === 400 && d && d.error === "wrong_code") {
-        toast("Кодовое слово не совпало. Оно звучит в середине видео.", "err");
+        toast(T("quests.wrong_code_server"), "err");
       } else if (err && err.status === 429 && d && d.error === "too_many_attempts") {
-        toast("Слишком много попыток. Попробуй через час.", "err");
+        toast(T("quests.slow"), "err");
       } else if (err && err.status === 409) {
-        toast("Уже получено."); loadQuests();
+        toast(T("quests.already_claimed")); loadQuests();
       } else { handleError(err); }
     });
   }
 
   // ---- Оплата зёрнами (redeem) ----
   function payWithCoins(action, onDone) {
-    overlay(true, "Оплачиваю зёрнами…");
+    overlay(true, T("coins.overlay"));
     apiFetch("/api/coins/redeem", { method: "POST", body: { action: action } }).then(function (res) {
       overlay(false);
       haptic("success");
@@ -3714,11 +3788,11 @@
         renderLimits(res.limits);
         updateStars(res.limits);
       }
-      toast("Оплачено 🌾 " + (res.spent || ""));
+      toast(T("coins.paid", { n: res.spent || "" }));
       if (onDone) onDone();
     }).catch(function (err) {
       overlay(false);
-      if (err && err.status === 402) { toast("Не хватает зёрен. Загляни на Тропу Гуся 🌾", "warn"); }
+      if (err && err.status === 402) { toast(T("coins.pay_fail"), "warn"); }
       else { handleError(err); }
     });
   }
@@ -3991,7 +4065,7 @@
     if (!s) return "";
     var d = new Date(s.indexOf("T") >= 0 ? s : s.replace(" ", "T") + "Z");
     if (isNaN(d)) return s;
-    return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+    return d.toLocaleDateString(localeCode(), { day: "numeric", month: "short" });
   }
 
   function handleError(err) {
@@ -4002,9 +4076,9 @@
     // повтор имеет смысл только в первом случае, и человеку важно понять разницу.
     var offline = (err && err.name === "TypeError") ||
                   (typeof navigator !== "undefined" && navigator.onLine === false);
-    if (offline) toast("Нет соединения. Проверь сеть и попробуй снова.", "err");
-    else if (err && err.status === 401) toast("Не удалось подтвердить вход. Открой мини-приложение через Telegram.", "err");
-    else toast("Что-то пошло не так. Попробуй ещё раз.", "err");
+    if (offline) toast(T("error.offline"), "err");
+    else if (err && err.status === 401) toast(T("error.auth"), "err");
+    else toast(T("error.generic"), "err");
   }
 
   // ---- Bind ----
@@ -4021,7 +4095,7 @@
         haptic("selection");
         applyTheme(t);
         if (state.me) state.me.theme = t;
-        saveSetting({ theme: t }, "Тема обновлена.");
+        saveSetting({ theme: t }, T("settings.theme_applied"));
       });
     });
     // Hero «Карта дня» — главный вход к ежедневному раскладу.
@@ -4082,17 +4156,17 @@
     if (pickerBg) pickerBg.addEventListener("click", function (e) { if (e.target === pickerBg) closePicker(); });
     $("#daily-save").addEventListener("click", function () {
       var v = tpickValue($("#daily-picker"));
-      if (!v) { toast("Укажи время."); return; }
-      saveSetting({ daily_time: v }, "Напоминание в " + v + ".");
+      if (!v) { toast(T("settings.time_required")); return; }
+      saveSetting({ daily_time: v }, T("settings.daily_saved", { time: v }));
     });
     $("#daily-off").addEventListener("click", function () {
-      saveSetting({ daily_time: null }, "Напоминание выключено.");
+      saveSetting({ daily_time: null }, T("settings.daily_off"));
     });
     var fbSave = $("#fb-save");
     if (fbSave) fbSave.addEventListener("click", function () {
       var v = tpickValue($("#fb-picker"));
       if (!v) return;
-      saveSetting({ feedback_time: v }, "Вечерний вопрос в " + v + ".");
+      saveSetting({ feedback_time: v }, T("settings.feedback_saved", { time: v }));
     });
     var rClose = $("#reward-close");
     if (rClose) rClose.addEventListener("click", closeRewardSheet);
@@ -4136,7 +4210,7 @@
         return;
       }
     }
-    if (!API) { toast("API не настроен (js/config.js).", "err"); }
+    if (!API) { toast(T("api.unconfigured"), "err"); }
     bind();
     showScreen("home");
     loadMe();
