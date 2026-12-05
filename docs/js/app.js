@@ -3788,11 +3788,9 @@
     var balEl = $("#quests-balance"); if (balEl) balEl.textContent = String(bal);
     var wordEl = $("#quests-balance-word"); if (wordEl) wordEl.textContent = coinWord(bal, forms) || T("coins.head_label");
 
-    var prices = $("#quests-prices");
-    if (prices) {
-      fillPriceChips(prices, coins.prices || {});
-    }
-
+    //  Прайсы намеренно НЕ дублируем здесь: они уже на главной (шторка
+    //  вопроса). «Тропа Гуся» объясняет, что такое зерно и откуда оно,
+    //  а не повторяет витрину цен.
     var list = $("#quests-list");
     if (!list) return;
     list.innerHTML = "";
@@ -3804,12 +3802,10 @@
         ? T("quests.none")
         : T("quests.soon");
       list.innerHTML = "<div class='empty-note'>" + note + "</div>";
-      if (prices) prices.hidden = !res.active;
       var head = $(".quests-coins-head");
       if (head) head.hidden = !res.active;
       return;
     }
-    if (prices) prices.hidden = false;
     var head2 = $(".quests-coins-head");
     if (head2) head2.hidden = false;
     var delay = res.claim_delay_sec || 15;

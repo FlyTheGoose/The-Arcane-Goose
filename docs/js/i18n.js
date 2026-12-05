@@ -306,9 +306,9 @@
       uk: "Кожен — свій характер і стиль тлумачення. Торкни картку — прочитаєш опис."
     },
     "quests.sub": {
-      ru: "Зёрна начисляются за вечерний фидбэк и награды календаря. Ими можно оплатить расклад — от одной карты до креста.",
-      en: "Grains are earned for evening feedback and calendar rewards. They can pay for a spread — from one card up to a cross.",
-      uk: "Зернятка нараховують за вечірній фідбек і нагороди календаря. Ними можна оплатити розклад — від однієї карти до хреста."
+      ru: "Зёрна — внутренняя валюта: их нельзя купить, только заработать на заданиях, вечернем фидбэке и в календаре наград. Тратятся они на расклады — цены смотрите на главной.",
+      en: "Grains are the in-game currency: you can't buy them, only earn them from quests, evening feedback and calendar rewards. You spend them on spreads — see prices on the home screen.",
+      uk: "Зернятка — внутрішня валюта: їх не можна купити, лише заробити на завданнях, вечірньому фідбеку й у календарі нагород. Витрачаються вони на розклади — ціни дивіться на головній."
     },
     "coins.help_title": { ru: "🌾 Зёрна", en: "🌾 Grains", uk: "🌾 Зернятка" },
     "spread.one.name": { ru: "Одна карта", en: "Single Card", uk: "Одна карта" },
@@ -723,9 +723,9 @@
       uk: "У тебе {n} {word} · ними можна оплатити розклад"
     },
     "quests.sub": {
-      ru: "Зёрна начисляются за вечерний фидбэк и награды календаря. Ими можно оплатить расклад — от одной карты до креста.",
-      en: "Grains are earned for evening feedback and calendar rewards. They can pay for a spread — from one card up to a cross.",
-      uk: "Зернятка нараховують за вечірній фідбек і нагороди календаря. Ними можна оплатити розклад — від однієї карти до хреста."
+      ru: "Зёрна — внутренняя валюта: их нельзя купить, только заработать на заданиях, вечернем фидбэке и в календаре наград. Тратятся они на расклады — цены смотрите на главной.",
+      en: "Grains are the in-game currency: you can't buy them, only earn them from quests, evening feedback and calendar rewards. You spend them on spreads — see prices on the home screen.",
+      uk: "Зернятка — внутрішня валюта: їх не можна купити, лише заробити на завданнях, вечірньому фідбеку й у календарі нагород. Витрачаються вони на розклади — ціни дивіться на головній."
     },
     "quests.soon": { ru: "Задания «Тропы Гуся» скоро откроются 🌱", en: "“Goose Trail” quests are coming soon 🌱", uk: "Завдання «Стежки Гуся» скоро відкриються 🌱" },
     "quests.tag_daily": { ru: "Каждое утро", en: "Every morning", uk: "Щоранку" },
