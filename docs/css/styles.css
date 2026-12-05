@@ -2514,3 +2514,82 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================
+   Кабинет канала (MiniApp, admin only)
+   ============================================================ */
+.ch-week { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.ch-week-title { flex: 1; text-align: center; font-weight: 600; letter-spacing: .02em; }
+.ch-weeknav {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: var(--panel); border: 1px solid var(--panel-border);
+  color: var(--ink); font-size: 20px; line-height: 1;
+}
+.ch-ap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ch-chip {
+  display: inline-block; padding: 3px 9px; border-radius: 999px;
+  font-size: 11.5px; letter-spacing: .03em; border: 1px solid var(--panel-border);
+  white-space: nowrap;
+}
+.ch-chip.st-ok, .st-ok { color: #8fd7a3; border-color: #3d6b4a; }
+.ch-chip.st-warn, .st-warn { color: #e6c86e; border-color: #6b5c2c; }
+.ch-chip.st-err, .st-err { color: #f0928a; border-color: #7a3b36; }
+.ch-chip.st-gen, .st-gen { color: #9fc2f2; border-color: #35547a; }
+.ch-chip.st-done, .st-done { color: #b8b0f2; border-color: #514a7a; }
+.ch-chip.st-muted, .st-muted { color: var(--ink-sub); }
+.ch-hint { font-size: 12px; color: var(--ink-sub); }
+.ch-hint.st-err { color: #f0928a; }
+.ch-hint.st-warn { color: #e6c86e; }
+.ch-hint.st-gen { color: #9fc2f2; }
+.ch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ch-actions .btn-mini, .ch-actions .btn-premium { flex: 1 1 auto; }
+
+.ch-list { display: flex; flex-direction: column; gap: 10px; }
+.ch-card {
+  display: flex; gap: 12px; padding: 10px;
+  background: var(--panel); border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.ch-thumb {
+  width: 64px; height: 80px; flex: 0 0 auto; border-radius: 8px; overflow: hidden;
+  background: var(--tint); display: flex; align-items: center; justify-content: center;
+}
+.ch-thumb-img { width: 100%; height: 100%; object-fit: cover; }
+.ch-thumb-ph { font-size: 22px; opacity: .7; }
+.ch-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ch-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ch-when { font-size: 12px; color: var(--ink-sub); white-space: nowrap; }
+.ch-title { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-excerpt { font-size: 12.5px; color: var(--ink-sub); line-height: 1.35; }
+
+.ch-preview {
+  background: var(--panel); border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm); overflow: hidden;
+}
+.ch-preview-img { width: 100%; display: block; max-height: 320px; object-fit: cover; }
+.ch-preview-text { padding: 12px; }
+.ch-preview-title { font-weight: 700; margin-bottom: 6px; }
+.ch-preview-body { white-space: pre-wrap; font-size: 14px; line-height: 1.45; }
+
+.ch-textarea, .ch-input {
+  width: 100%; box-sizing: border-box;
+  background: var(--panel); color: var(--ink);
+  border: 1px solid var(--panel-border); border-radius: 10px;
+  padding: 10px; font: inherit; font-size: 14px;
+}
+.ch-textarea { resize: vertical; line-height: 1.4; }
+.ch-sub { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-sub); }
+.ch-versions { display: flex; flex-direction: column; gap: 6px; }
+.ch-version {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border-radius: 9px; background: var(--panel); border: 1px solid var(--panel-border);
+  font-size: 12.5px;
+}
+.ch-version.current { border-color: var(--accent); }
+.ch-vno { font-weight: 700; }
+.ch-vsrc { color: var(--ink-sub); }
+.ch-vwhen { margin-left: auto; color: var(--ink-sub); }
+.ch-job { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+
+/* Кнопка входа в кабинет канала: заметная, сразу под заголовком. */
+.admin-channel-cta { margin: 4px 0 14px; }

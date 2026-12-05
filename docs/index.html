@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png" />
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
   <link rel="shortcut icon" href="img/favicon.ico" />
-  <link rel="stylesheet" href="css/styles.css?v=e53b7670a0" />
+  <link rel="stylesheet" href="css/styles.css?v=b60ba89378" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -362,7 +362,15 @@
       <section id="screen-admin" class="screen">
         <button class="back-link" data-nav="home"><span class="back-arrow" aria-hidden="true">‹</span><span class="back-label" data-i18n="ui.back">Назад</span></button>
         <h1 class="screen-title" data-i18n="ui.title_stats">◇ Статистика</h1>
+        <button class="btn-premium admin-channel-cta" data-nav="channel" type="button">📣 Канал — кабинет</button>
         <div id="admin-body" class="admin-body"><div class="empty-note">Загружаю…</div></div>
+      </section>
+
+      <!-- ================= CHANNEL CABINET (admin only) ================= -->
+      <section id="screen-channel" class="screen">
+        <button class="back-link" data-nav="admin"><span class="back-arrow" aria-hidden="true">‹</span><span class="back-label" data-i18n="ui.back">Назад</span></button>
+        <h1 class="screen-title">📣 Канал</h1>
+        <div id="channel-body" class="admin-body"><div class="empty-note">Загружаю…</div></div>
       </section>
 
       <!-- ================= SETTINGS ================= -->
@@ -516,6 +524,7 @@
   <script src="js/config.js?v=1aabbbe6ed"></script>
   <script src="js/i18n.js?v=141e65c170"></script>
   <script src="js/ritual.js?v=80b09494ef"></script>
-  <script src="js/app.js?v=1e6df6d57f"></script>
+  <script src="js/app.js?v=2479807b60"></script>
+  <script src="js/channel.js?v=c42c0bccc0"></script>
 </body>
 </html>

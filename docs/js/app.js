@@ -249,6 +249,9 @@
     else if (name === "quests") loadQuests();
     else if (name === "coins-help") renderCoinsHelp();
     else if (name === "admin") loadAdminStats();
+    else if (name === "channel") {
+      if (window.TAROT_CHANNEL) window.TAROT_CHANNEL.load();
+    }
     else if (name === "home") loadMe();
   }
 
@@ -4335,6 +4338,31 @@
 
   // ---- Boot ----
   function boot() {
+    // Публичный мост для отдельного модуля кабинета канала (channel.js):
+    // он не дублирует apiFetch/toast/навигацию, а переиспользует их.
+    window.TAROT_APP = {
+      apiFetch: apiFetch,
+      el: el,
+      toast: toast,
+      haptic: haptic,
+      handleError: function (e) { if (e && e.status === 401) showScreen("noauth"); },
+      //  Картинки кабинета закрыты авторизацией. initData в URL не кладём
+      //  (не должно светиться в логах/истории), а тянем blob с заголовком
+      //  и подставляем objectURL.
+      imageBlob: function (path, imgNode) {
+        if (!path || !imgNode) return;
+        fetch(API + path, { headers: authHeader() })
+          .then(function (r) { return r.ok ? r.blob() : null; })
+          .then(function (blob) {
+            if (!blob) return;
+            var url = URL.createObjectURL(blob);
+            imgNode.src = url;
+            imgNode.onload = function () { try { URL.revokeObjectURL(url); } catch (e) {} };
+          })
+          .catch(function () {});
+      },
+      trackTimer: trackTimer
+    };
     if (TG) { try { TG.ready(); TG.expand(); } catch (e) {} }
     // Открыто вне Telegram (просто браузер, без initData): любой запрос к API
     // получит 401, а home останется пустым скелетом с вечным «Загружаю…».
