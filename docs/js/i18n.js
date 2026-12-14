@@ -120,7 +120,7 @@
       en: "Include in Premium",
       uk: "Долучити до Premium"
     },
-    "reader.action_buy": { ru: "Купить · ⭐ {n}", en: "Buy · ⭐ {n}", uk: "Купити · ⭐ {n}" },
+    "reader.action_buy": { ru: "Купить · {stars} {n}", en: "Buy · {stars} {n}", uk: "Купити · {stars} {n}" },
     "reader.badge_base": { ru: "Базовый", en: "Basic", uk: "Базовий" },
     "reader.badge_owned": { ru: "Куплен", en: "Owned", uk: "Придбаний" },
     "reader.premium_hint": {
@@ -129,9 +129,9 @@
       uk: "Premium активний — обери тут одного платного тлумача, він працюватиме, поки жива підписка. Решту купують назавжди."
     },
     "reader.toast_selected": {
-      ru: "Трактователь выбран ✨",
-      en: "Interpreter selected ✨",
-      uk: "Тлумача обрано ✨"
+      ru: "Трактователь выбран",
+      en: "Interpreter selected",
+      uk: "Тлумача обрано"
     },
     "reader.overlay": { ru: "Минутку…", en: "One moment…", uk: "Хвилинку…" },
 
@@ -142,7 +142,7 @@
       en: "Couldn't create the invoice. Try later.",
       uk: "Не вдалося створити рахунок. Спробуй пізніше."
     },
-    "pay.paid": { ru: "Оплата прошла ✨", en: "Payment complete ✨", uk: "Оплату пройдено ✨" },
+    "pay.paid": { ru: "Оплата прошла", en: "Payment complete", uk: "Оплату пройдено" },
     "pay.crediting": { ru: "Зачисляю…", en: "Crediting…", uk: "Зараховую…" },
     "pay.pending": {
       ru: "Оплата прошла. Расклад появится через несколько секунд — обнови экран.",
@@ -186,15 +186,15 @@
     },
     "premium.cta_active": { ru: "✓ Premium активен", en: "✓ Premium active", uk: "✓ Premium активний" },
     "premium.cta_buy": {
-      ru: "Оформить · ⭐ {price} / {days} дн.",
-      en: "Subscribe · ⭐ {price} / {days} d",
-      uk: "Оформити · ⭐ {price} / {days} дн."
+      ru: "Оформить · {stars} {price} / {days} дн.",
+      en: "Subscribe · {stars} {price} / {days} d",
+      uk: "Оформити · {stars} {price} / {days} дн."
     },
 
     // ── Цены/лимиты ──
     "price.free": { ru: "бесплатно", en: "free", uk: "безкоштовно" },
-    "price.coins": { ru: "за {n} 🌾", en: "for {n} 🌾", uk: "за {n} 🌾" },
-    "price.stars": { ru: "за {n} ⭐", en: "for {n} ⭐", uk: "за {n} ⭐" },
+    "price.coins": { ru: "за {n} {grains}", en: "for {n} {grains}", uk: "за {n} {grains}" },
+    "price.stars": { ru: "за {n} {stars}", en: "for {n} {stars}", uk: "за {n} {stars}" },
     "limits.unlimited": { ru: "∞ раскладов", en: "∞ spreads", uk: "∞ розкладів" },
     "limits.count": { ru: "{n} раскл.", en: "{n} spreads", uk: "{n} розкл." },
     "decks.in_collection": {
@@ -224,7 +224,7 @@
 
     // ── Звание ──
     "rank.degree": { ru: "Степень {roman}", en: "Degree {roman}", uk: "Ступінь {roman}" },
-    "rank.max": { ru: "{n} карт · вершина пути ✨", en: "{n} cards · the summit ✨", uk: "{n} карт · вершина шляху ✨" },
+    "rank.max": { ru: "{n} карт · вершина пути", en: "{n} cards · the summit", uk: "{n} карт · вершина шляху" },
     "rank.progress": {
       ru: "{n} карт · ещё {next} до степени {roman}",
       en: "{n} cards · {next} more to degree {roman}",
@@ -246,7 +246,7 @@
       en: "Loading spreads…",
       uk: "Завантажую розклади…"
     },
-    "home.week_title": { ru: "🌙 Моя неделя", en: "🌙 My week", uk: "🌙 Мій тиждень" },
+    "home.week_title": { ru: "Моя неделя", en: "My week", uk: "Мій тиждень" },
     "home.week_desc": { ru: "Дней: 0/5", en: "Days: 0/5", uk: "Днів: 0/5" },
     "home.deck_label": { ru: "Колода", en: "Deck", uk: "Колода" },
     "home.deck_sub": {
@@ -269,21 +269,21 @@
       uk: "Обери розклад, потім вкажи карти, які випали в тебе насправді."
     },
     "calendar.sub": {
-      ru: "Карты дня за последние недели. 🔒 — зафиксированная, остальные — авто или крайний расклад дня.",
-      en: "Cards of the day over recent weeks. 🔒 — locked, the rest are automatic or the day's latest spread.",
-      uk: "Карти дня за останні тижні. 🔒 — зафіксована, решта — авто або крайній розклад дня."
+      ru: "Карты дня за последние недели. Замок — зафиксированная, остальные — авто или крайний расклад дня.",
+      en: "Cards of the day over recent weeks. A lock — locked, the rest are automatic or the day's latest spread.",
+      uk: "Карти дня за останні тижні. Замок — зафіксована, решта — авто або крайній розклад дня."
     },
     "calendar.legend": {
-      ru: "Нажми на день с картой, чтобы открыть тот расклад. 🎁 — награда за день. Без карты дня день закрывает последний расклад.",
-      en: "Tap a day with a card to open that spread. 🎁 — a reward for the day. Without a card of the day, the latest spread closes the day.",
-      uk: "Торкни день із картою, щоб відкрити той розклад. 🎁 — нагорода за день. Без карти дня день закриває останній розклад."
+      ru: "Нажми на день с картой, чтобы открыть тот расклад. Подарок — награда за день. Без карты дня день закрывает последний расклад.",
+      en: "Tap a day with a card to open that spread. A gift — a reward for the day. Without a card of the day, the latest spread closes the day.",
+      uk: "Торкни день із картою, щоб відкрити той розклад. Подарунок — нагорода за день. Без карти дня день закриває останній розклад."
     },
     "decks.sub": {
       ru: "Выбери стиль карт. Новые колоды будут появляться здесь.",
       en: "Pick a card style. New decks will appear here.",
       uk: "Обери стиль карт. Нові колоди з'являтимуться тут."
     },
-    "decks.backs_title": { ru: "🌹 Рубашка карт", en: "🌹 Card back", uk: "🌹 Сорочка карт" },
+    "decks.backs_title": { ru: "Рубашка карт", en: "Card back", uk: "Сорочка карт" },
     "decks.backs_sub": {
       ru: "Оборот карт в раскладах. Лунный ключ открывается на 20-й день календарика.",
       en: "The card back in spreads. The Moon Key unlocks on day 20 of the calendar.",
@@ -310,7 +310,7 @@
       en: "Grains are the in-game currency: you can't buy them, only earn them from quests, evening feedback and calendar rewards. You spend them on spreads — see prices on the home screen.",
       uk: "Зернятка — внутрішня валюта: їх не можна купити, лише заробити на завданнях, вечірньому фідбеку й у календарі нагород. Витрачаються вони на розклади — ціни дивіться на головній."
     },
-    "coins.help_title": { ru: "🌾 Зёрна", en: "🌾 Grains", uk: "🌾 Зернятка" },
+    "coins.help_title": { ru: "Зёрна", en: "Grains", uk: "Зернятка" },
     "spread.one.name": { ru: "Одна карта", en: "Single Card", uk: "Одна карта" },
     "spread.one.sub": {
       ru: "Один прямой вопрос · {n}{word}",
@@ -427,8 +427,8 @@
       en: "Today's limit is used up. Come back tomorrow.",
       uk: "Ліміт на сьогодні вичерпано. Повертайся завтра."
     },
-    "qsheet.or_stars": { ru: "или оплатить {n} ⭐", en: "or pay {n} ⭐", uk: "або сплатити {n} ⭐" },
-    "qsheet.missing": { ru: "не хватает {n} 🌾", en: "{n} 🌾 short", uk: "бракує {n} 🌾" },
+    "qsheet.or_stars": { ru: "или оплатить {n} {stars}", en: "or pay {n} {stars}", uk: "або сплатити {n} {stars}" },
+    "qsheet.missing": { ru: "не хватает {n} {grains}", en: "{n} {grains} short", uk: "бракує {n} {grains}" },
     "toast.limit_pick_pay": {
       ru: "Лимит исчерпан — выбери оплату выше.",
       en: "Limit reached — choose a payment option above.",
@@ -476,11 +476,11 @@
     },
     "deep.main_label": { ru: "Глубокий разбор", en: "Deep reading", uk: "Глибокий розбір" },
     "deep.overlay": { ru: "Открываю разбор:", en: "Opening the reading:", uk: "Відкриваю розбір:" },
-    "toast.coin_fail": { ru: "Не хватает зёрен 🌾", en: "Not enough grains 🌾", uk: "Бракує зерняток 🌾" },
+    "toast.coin_fail": { ru: "Не хватает зёрен", en: "Not enough grains", uk: "Бракує зерняток" },
     "toast.deep_stars": {
-      ru: "Глубокий разбор за ⭐ {n}",
-      en: "Deep reading for ⭐ {n}",
-      uk: "Глибокий розбір за ⭐ {n}"
+      ru: "Глубокий разбор за {stars} {n}",
+      en: "Deep reading for {stars} {n}",
+      uk: "Глибокий розбір за {stars} {n}"
     },
 
     // ── Диалог ──
@@ -513,8 +513,8 @@
       uk: "{turns} запитань · цей розклад"
     },
     "chat.cta": { ru: "Обсудить", en: "Discuss", uk: "Обговорити" },
-    "chat.or_stars": { ru: "или оплатить {n} ⭐", en: "or pay {n} ⭐", uk: "або сплатити {n} ⭐" },
-    "chat.missing": { ru: "не хватает {n} 🌾", en: "{n} 🌾 short", uk: "бракує {n} 🌾" },
+    "chat.or_stars": { ru: "или оплатить {n} {stars}", en: "or pay {n} {stars}", uk: "або сплатити {n} {stars}" },
+    "chat.missing": { ru: "не хватает {n} {grains}", en: "{n} {grains} short", uk: "бракує {n} {grains}" },
     "chat.turns_admin": { ru: "Ходы не ограничены", en: "Turns are unlimited", uk: "Ходи не обмежені" },
     "chat.turns_left": {
       ru: "Осталось вопросов: {left} из {max}",
@@ -565,23 +565,23 @@
       uk: "Підсумок тижня готовий · {label}"
     },
     "week.waiting": {
-      ru: "{label} · {n}/7 · итог ждёт ✨",
-      en: "{label} · {n}/7 · summary waiting ✨",
-      uk: "{label} · {n}/7 · підсумок чекає ✨"
+      ru: "{label} · {n}/7 · итог ждёт",
+      en: "{label} · {n}/7 · summary waiting",
+      uk: "{label} · {n}/7 · підсумок чекає"
     },
     "week.days": { ru: "Дней с картой: {n}/{goal}", en: "Days with a card: {n}/{goal}", uk: "Днів із картою: {n}/{goal}" },
     "week.get_free": { ru: "Получить итог", en: "Get the summary", uk: "Отримати підсумок" },
     "week.get_coins": {
-      ru: "за {coins} 🌾 · баланс {bal} 🌾",
-      en: "for {coins} 🌾 · balance {bal} 🌾",
-      uk: "за {coins} 🌾 · баланс {bal} 🌾"
+      ru: "за {coins} {grains} · баланс {bal} {grainsBal}",
+      en: "for {coins} {grains} · balance {bal} {grainsBal}",
+      uk: "за {coins} {grains} · баланс {bal} {grainsBal}"
     },
-    "week.get_stars": { ru: "за {stars} ⭐", en: "for {stars} ⭐", uk: "за {stars} ⭐" },
-    "week.or_stars": { ru: "или оплатить {n} ⭐", en: "or pay {n} ⭐", uk: "або сплатити {n} ⭐" },
+    "week.get_stars": { ru: "за {n} {stars}", en: "for {n} {stars}", uk: "за {n} {stars}" },
+    "week.or_stars": { ru: "или оплатить {n} {stars}", en: "or pay {n} {stars}", uk: "або сплатити {n} {stars}" },
     "week.missing": {
-      ru: "не хватает {n} 🌾 — можно оплатить звёздами",
-      en: "{n} 🌾 short — you can pay with Stars",
-      uk: "бракує {n} 🌾 — можна сплатити зірками"
+      ru: "не хватает {n} {grains} — можно оплатить звёздами",
+      en: "{n} {grains} short — you can pay with Stars",
+      uk: "бракує {n} {grains} — можна сплатити зірками"
     },
     "week.bought_once": {
       ru: "Итог выдаётся один раз в неделю и не перетрактовывается.",
@@ -600,7 +600,7 @@
     "week.already_received": { ru: "Итог недели уже получен.", en: "The weekly summary was already received.", uk: "Підсумок тижня вже отримано." },
     "week.overlay_claim": { ru: "Получаю итог недели:", en: "Claiming the weekly summary:", uk: "Отримую підсумок тижня:" },
     "week.overlay_open": { ru: "Открываю итог недели…", en: "Opening the weekly summary…", uk: "Відкриваю підсумок тижня…" },
-    "week.coin_fail": { ru: "Не хватает зёрен: нужно {n} 🌾.", en: "Not enough grains: you need {n} 🌾.", uk: "Бракує зерняток: потрібно {n} 🌾." },
+    "week.coin_fail": { ru: "Не хватает зёрен: нужно {n} {grains}.", en: "Not enough grains: you need {n} {grains}.", uk: "Бракує зерняток: потрібно {n} {grains}." },
     "week.window_closed": { ru: "Окно итога уже закрыто — смотри текущую неделю.", en: "The summary window is closed — see the current week.", uk: "Вікно підсумку вже закрито — дивись поточний тиждень." },
     "week.already_claimed": { ru: "Итог уже получен за эту неделю.", en: "The summary for this week is already claimed.", uk: "Підсумок за цей тиждень уже отримано." },
     "week.too_few": { ru: "За эту неделю не хватает дней для итога.", en: "There aren't enough days this week for a summary.", uk: "За цей тиждень бракує днів для підсумку." },
@@ -644,9 +644,9 @@
     "manual.overlay_prepare": { ru: "Готовлю расклад:", en: "Preparing the spread:", uk: "Готую розклад…" },
     "manual.overlay_reveal": { ru: "Раскладываю карты:", en: "Laying out the cards:", uk: "Розкладаю карти:" },
     "manual.limit_stars": {
-      ru: "Лимит исчерпан. Докупить расклад за ⭐ {n}?",
-      en: "Limit reached. Buy an extra spread for ⭐ {n}?",
-      uk: "Ліміт вичерпано. Докупити розклад за ⭐ {n}?"
+      ru: "Лимит исчерпан. Докупить расклад за {stars} {n}?",
+      en: "Limit reached. Buy an extra spread for {stars} {n}?",
+      uk: "Ліміт вичерпано. Докупити розклад за {stars} {n}?"
     },
     "manual.limit_day": {
       ru: "Лимит на сегодня исчерпан. Сброс в 00:00 UTC.",
@@ -678,6 +678,12 @@
     "coins.earn_tasks": { ru: "Выполняй задания — получай зёрна", en: "Complete quests — earn grains", uk: "Виконуй завдання — отримуй зернятка" },
     "coins.earn_info": { ru: "Зёрна за вечерний фидбэк и календарь наград", en: "Grains for evening feedback and the reward calendar", uk: "Зернятка за вечірній фідбек і календар нагород" },
     "coins.head_label": { ru: "зёрен", en: "grains", uk: "зерняток" },
+    "coins.star_one":  { ru: "звезда",     en: "star",  uk: "зірка" },
+    "coins.star_few":  { ru: "звезды",     en: "stars", uk: "зірки" },
+    "coins.star_many": { ru: "звёзд",      en: "stars", uk: "зірок" },
+    "chat.send":        { ru: "Отправить", en: "Send", uk: "Надіслати" },
+"calendar.locked": { ru: "Зафиксированная", en: "Locked", uk: "Зафіксована" },
+    "calendar.gift":   { ru: "Награда за день", en: "Reward for the day", uk: "Нагорода за день" },
     "coins.sub_quests": {
       ru: "Выполняй задания — получай зёрна",
       en: "Complete quests — earn grains",
@@ -688,7 +694,7 @@
       en: "Grains for evening feedback and the reward calendar",
       uk: "Зернятка за вечірній фідбек і календар нагород"
     },
-    "coins.received": { ru: "Начислено {n} 🌾", en: "Credited {n} 🌾", uk: "Нараховано {n} 🌾" },
+    "coins.received": { ru: "Начислено {n} {grains}", en: "Credited {n} {grains}", uk: "Нараховано {n} {grains}" },
     "coins.overlay": { ru: "Активирую зерно:", en: "Redeeming grains:", uk: "Активую зернятко:" },
     "coins.entry_label": { ru: "· эта награда ·", en: "· this reward ·", uk: "· ця нагорода ·" },
     "coins.balance_line": {
@@ -698,25 +704,25 @@
     },
     "coins.earn_only": { ru: "Выполняй задания — получай зёрна", en: "Complete quests — earn grains", uk: "Виконуй завдання — отримуй зернятка" },
     "coins.minus": { ru: "− {n}", en: "− {n}", uk: "− {n}" },
-    "coins.paid": { ru: "Оплачено 🌾 {n}", en: "Paid 🌾 {n}", uk: "Сплачено 🌾 {n}" },
+    "coins.paid": { ru: "Оплачено {n} {grains}", en: "Paid {n} {grains}", uk: "Сплачено {n} {grains}" },
     "coins.pay_fail": {
-      ru: "Не хватает зёрен. Загляни на Тропу Гуся 🌾",
-      en: "Not enough grains. Visit the Goose Trail 🌾",
-      uk: "Бракує зерняток. Зазирни на Стежку Гусеняти 🌾"
+      ru: "Не хватает зёрен. Загляни на Тропу Гуся",
+      en: "Not enough grains. Visit the Goose Trail",
+      uk: "Бракує зерняток. Зазирни на Стежку Гусеняти"
     },
     "coins.help_sub": {
       ru: "Зёрна — внутренняя валюта. Их нельзя купить, только заработать: вечерний фидбэк, календарь наград, вехи за дни с картой.",
       en: "Grains are the in-app currency. You can't buy them — only earn them: evening feedback, the reward calendar, milestones for days with a card.",
       uk: "Зернятка — внутрішня валюта. Їх не можна купити, лише заробити: вечірній фідбек, календар нагород, віхи за дні з картою."
     },
-    "coins.help_soon": { ru: "Задания «Тропы Гуся» скоро откроются 🌱", en: "“Goose Trail” quests are coming soon 🌱", uk: "Завдання «Стежки Гуся» скоро відкриються 🌱" },
+    "coins.help_soon": { ru: "Задания «Тропы Гуся» скоро откроются", en: "“Goose Trail” quests are coming soon", uk: "Завдання «Стежки Гуся» скоро відкриються" },
     "coins.help_cta": { ru: "К раскладам", en: "To the spreads", uk: "До розкладів" },
     "coins.price_title.one": { ru: "Одна карта", en: "Single Card", uk: "Одна карта" },
     "coins.price_title.three": { ru: "Три карты", en: "Three cards", uk: "Три карти" },
     "coins.price_title.cross4": { ru: "Крест (4)", en: "Cross (4)", uk: "Хрест (4)" },
     "coins.price_title.cross5": { ru: "Крест (5)", en: "Cross (5)", uk: "Хрест (5)" },
     "coins.price_title.single": { ru: "Карта дня", en: "Card of the Day", uk: "Карта дня" },
-    "coins.quests_soon": { ru: "Задания «Тропы Гуся» скоро откроются 🌱", en: "“Goose Trail” quests are coming soon 🌱", uk: "Завдання «Стежки Гуся» скоро відкриються 🌱" },
+    "coins.quests_soon": { ru: "Задания «Тропы Гуся» скоро откроются", en: "“Goose Trail” quests are coming soon", uk: "Завдання «Стежки Гуся» скоро відкриються" },
     "quests.balance_line": {
       ru: "У тебя {n} {word} · ими можно оплатить расклад",
       en: "You have {n} {word} · they can pay for a spread",
@@ -727,20 +733,20 @@
       en: "Grains are the in-game currency: you can't buy them, only earn them from quests, evening feedback and calendar rewards. You spend them on spreads — see prices on the home screen.",
       uk: "Зернятка — внутрішня валюта: їх не можна купити, лише заробити на завданнях, вечірньому фідбеку й у календарі нагород. Витрачаються вони на розклади — ціни дивіться на головній."
     },
-    "quests.soon": { ru: "Задания «Тропы Гуся» скоро откроются 🌱", en: "“Goose Trail” quests are coming soon 🌱", uk: "Завдання «Стежки Гуся» скоро відкриються 🌱" },
+    "quests.soon": { ru: "Задания «Тропы Гуся» скоро откроются", en: "“Goose Trail” quests are coming soon", uk: "Завдання «Стежки Гуся» скоро відкриються" },
     "quests.tag_daily": { ru: "Каждое утро", en: "Every morning", uk: "Щоранку" },
     "quests.tag_temp": { ru: "Временное", en: "Temporary", uk: "Тимчасове" },
     "quests.claim_daily": { ru: "✓ Забрать награду", en: "✓ Claim reward", uk: "✓ Забрати нагороду" },
     "quests.claim": { ru: "✓ Забрать", en: "✓ Claim", uk: "✓ Забрати" },
     "quests.placeholder_video": { ru: "Кодовое слово из видео", en: "Code word from the video", uk: "Кодове слово з відео" },
-    "quests.verify": { ru: "Проверить и забрать 🌾 {n}", en: "Verify and claim 🌾 {n}", uk: "Перевірити й забрати 🌾 {n}" },
+    "quests.verify": { ru: "Проверить и забрать {n} {grains}", en: "Verify and claim {n} {grains}", uk: "Перевірити й забрати {n} {grains}" },
     "quests.claim_grain": { ru: "Забрать зёрнышко", en: "Claim a grain", uk: "Забрати зернятко" },
-    "quests.claim_coins": { ru: "Забрать 🌾 {n}", en: "Claim 🌾 {n}", uk: "Забрати 🌾 {n}" },
+    "quests.claim_coins": { ru: "Забрать {n} {grains}", en: "Claim {n} {grains}", uk: "Забрати {n} {grains}" },
     "quests.done": { ru: "Получено", en: "Received", uk: "Отримано" },
     "quests.done_today": { ru: "Сегодня получено", en: "Received today", uk: "Отримано сьогодні" },
     "quests.open": { ru: "Открыть", en: "Open", uk: "Відкрити" },
     "quests.open_video": { ru: "Открыть видео", en: "Open the video", uk: "Відкрити відео" },
-    "quests.none": { ru: "Заданий пока нет. Загляни позже 🌱", en: "No quests yet. Check back later 🌱", uk: "Завдань поки немає. Зазирни пізніше 🌱" },
+    "quests.none": { ru: "Заданий пока нет. Загляни позже", en: "No quests yet. Check back later", uk: "Завдань поки немає. Зазирни пізніше" },
     "quests.too_early_n": { ru: "Ещё чуть-чуть — подожди {n}с.", en: "Almost — wait {n}s.", uk: "Ще трохи — зачекай {n}с." },
     "quests.already_claimed": { ru: "Уже получено.", en: "Already received.", uk: "Уже отримано." },
     "quests.wait": { ru: "Подожди {n}с:", en: "Wait {n}s:", uk: "Зачекай {n}с:" },
@@ -751,7 +757,7 @@
     "quests.already_started": { ru: "Задание уже активно.", en: "The quest is already active.", uk: "Завдання вже активне." },
     "quests.unavailable": { ru: "Задание сейчас недоступно.", en: "The quest is currently unavailable.", uk: "Завдання зараз недоступне." },
     "quests.check_fail": { ru: "Не удалось проверить подписку.", en: "Couldn't verify the subscription.", uk: "Не вдалося перевірити підписку." },
-    "quests.claimed": { ru: "Забрано {n} 🌾", en: "Claimed {n} 🌾", uk: "Забрано {n} 🌾" },
+    "quests.claimed": { ru: "Забрано {n} {grains}", en: "Claimed {n} {grains}", uk: "Забрано {n} {grains}" },
     "quests.claim_ok": { ru: "Задание выполнено.", en: "Quest completed.", uk: "Завдання виконано." },
     "quests.claim_err": { ru: "Не удалось забрать награду. Попробуй ещё раз.", en: "Couldn't claim the reward. Try again.", uk: "Не вдалося забрати нагороду. Спробуй ще раз." },
     "quests.overlay_coins": { ru: "Списываю зёрна:", en: "Spending grains:", uk: "Списую зернятка:" },

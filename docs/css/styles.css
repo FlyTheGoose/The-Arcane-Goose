@@ -31,6 +31,9 @@
   --line: rgba(217, 192, 138, 0.22);
   --line-strong: rgba(217, 192, 138, 0.4);
   --tint: rgba(217, 192, 138, 0.07);
+  /* Цвет карточных знаков — отдельный токен, не привязан к --gold.
+     Нуар сохраняет прежний золотой вид знаков (значение = --gold темы). */
+  --card-icon: #d9c08a;
   /* «Подарочный» бейдж (бесплатный лимит/бонус, «не открыт», «совпало»):
      зелёного в нуаре нет — только золото темы. Раньше он был мятным и
      выбивался из нуара; теперь это тот же фирменный акцент. */
@@ -56,6 +59,9 @@
   --line: rgba(165, 139, 255, 0.24);
   --line-strong: rgba(165, 139, 255, 0.45);
   --tint: rgba(165, 139, 255, 0.08);
+  /* Карточные знаки в фиолете — светлый лилово-серебристый, не золото.
+     Запасной вариант #D2CAD8 держим в комментарии на случай подбора. */
+  --card-icon: #cbbde3;
   /* В фиолете подарок — фиолетовый, это родной акцент темы. */
   --grant: #a58bff;
   --grant-bg: rgba(123, 92, 255, 0.18);
@@ -836,8 +842,145 @@ body {
 .hist-top { display: flex; justify-content: space-between; align-items: baseline; }
 .hist-type { font-family: var(--font-display); font-size: 17px; color: var(--gold); }
 .hist-date { font-size: 11.5px; color: var(--ink-sub); }
-.hist-cards { font-size: 12.5px; color: var(--ink-sub); margin-top: 4px; }
+/* История — только знаки, с переносом: 4 карты влезают на 360/390, десять
+   карт Кельтского креста уходят на вторую строку, знак не ужимается. */
+.hist-cards {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+  margin-top: 6px; min-height: 32px;
+}
+.hc { display: inline-flex; align-items: center; }
 .empty-note { text-align: center; color: var(--ink-sub); font-size: 14px; padding: 40px 20px; }
+
+/* ---- Карточные знаки (SVG) ---- */
+/* Один токен на все места. Размер задаётся переменной --icon в контексте;
+   цвет — currentColor, поэтому знак берёт --card-icon темы (не --gold). */
+.ticon {
+  display: inline-grid; place-items: center; flex: none;
+  position: relative; width: var(--icon, 32px); height: var(--icon, 32px);
+  color: var(--card-icon); line-height: 1; vertical-align: middle;
+}
+.ticon .ticon-art { display: block; width: 100%; height: 100%; }
+.ticon svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ticon--fallback { font-size: calc(var(--icon, 32px) * 0.82); }
+
+/* Знак внутри текстовых строк (лист награды, админка, коллекция). */
+.sheet-sub.is-card { display: flex; align-items: center; gap: 8px; }
+.sheet-sub .ticon { --icon: 30px; }
+.sheet-sub-name { line-height: 1.3; }
+.adm-card-ico { display: inline-flex; vertical-align: middle; }
+.adm-card-ico .ticon { --icon: 22px; }
+.coll-img.noimg .ticon--hero { --icon: 46px; }
+
+/* ---- UI-знаки (SVG): трактователи, звания, валюта, таббар, календарь,
+   колоды, действия. Отдельно от карточных .ticon — карточный пак не трогаем.
+   Размер задаётся инлайн width/height (нет layout shift при загрузке спрайта).
+   Цвет знак наследует от родителя; только сюжетные контексты
+   (interpreter / rank / reward / deck / season) берут акцентный токен темы —
+   тот же --card-icon, что и карточные знаки. */
+.uicon {
+  display: inline-grid; place-items: center; flex: none;
+  position: relative; line-height: 0; vertical-align: middle;
+}
+.uicon svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.uicon-ctx-interpreter, .uicon-ctx-rank, .uicon-ctx-reward,
+.uicon-ctx-deck, .uicon-ctx-season { color: var(--card-icon); }
+/* Неизвестный id: нейтральный пустой знак, он не должен рвать строку. */
+.uicon--fallback { visibility: hidden; }
+/* Знак валюты в строке текста: по базовой линии, не поднимает строку. */
+.uicon-ctx-currency { vertical-align: -0.18em; }
+
+/* Знак + число в цене/награде. Наследует цвет родителя (ценовой слот уже
+   окрашен: .spread-price b, .qprice-cost, .quest-reward). */
+.uprice { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; line-height: 1; white-space: nowrap; }
+.uprice .uicon { vertical-align: 0; }
+.uprice-n { line-height: inherit; }
+
+/* Хосты, где раньше был текстовый глиф/эмодзи: знак получает размер слота,
+   чтобы высота строки не изменилась. */
+.coins-pill .coins-emoji, .quests-coins-head .qch-emoji { display: inline-grid; place-items: center; line-height: 0; }
+.quests-banner .qb-ico { display: grid; place-items: center; }
+.tab .tab-ico { display: grid; place-items: center; }
+.tab .tab-ico .uicon { vertical-align: 0; }
+.bp-ico:empty { display: none; }
+.rank-emoji, .reader-pill-emoji, .reader-emoji, .quest-emoji, .rw-emoji,
+.cal-up-emoji, .cal-gift, .cal-lock, .back-lock { display: inline-grid; place-items: center; line-height: 0; }
+.back-thumb-glyph { display: inline-grid; place-items: center; line-height: 0; }
+.back-thumb-glyph[hidden] { display: none; }
+.cal-gift.done .uicon { opacity: 1; }
+.deck-title, .back-name { display: flex; align-items: center; gap: 5px; }
+.chat-send .uicon { vertical-align: 0; }
+.day-hero-glyph svg, .day-hero-card-glyph svg { display: block; width: 100%; height: 100%; }
+.spread-ico.ico-svg svg, .group-glyph.ico-svg svg { display: block; width: 100%; height: 100%; }
+.pending-group .ps-head-glyph.ico-svg svg { width: 18px; height: 18px; }
+.ps-ico { display: inline-grid; place-items: center; line-height: 0; }
+
+/* Размеры из примерки. .ticon — дочерний к контейнеру-хосту
+   (pcard-emoji/mslot-emoji/cal-emoji), поэтому селектор потомков, а не
+   составной: иначе правило не совпадает и знак живёт дефолтным 32px. */
+.hist-cards .ticon { --icon: 32px; }
+.pcard-emoji .ticon { --icon: 28px; }
+.mslot-emoji .ticon { --icon: 32px; }
+.cal-emoji .ticon { --icon: 30px; }
+.ticon--hero { --icon: 64px; }
+
+/* Перевёрнутая карта: поворот только художественной части. Цифра ранга
+   и угол масти остаются читаемыми (иначе «6» превращается в «9»). */
+.ticon.is-rev .ticon-art > svg { transform: rotate(180deg); }
+/* В крупном режиме слой перелива лежит поверх гравюры — поворачиваем вместе
+   с ней, иначе на перевёрнутой карте он не совпадёт с рисунком. */
+.ticon--full.is-rev .ticon-art > svg,
+.ticon--full.is-rev .ticon-shine > svg { transform: rotate(180deg); }
+
+/* Числовая карта: знак масти + маленькая цифра ранга прямо в токене.
+   Гравюра чуть сдвинута влево-вверх, чтобы правый нижний угол остался
+   под цифру. Без плашки и рамки — только интерфейсная цифра. */
+.ticon--num { display: inline-grid; place-items: center; }
+.ticon--num .ticon-art {
+  position: absolute; inset: 0 24% 24% 0; width: auto; height: auto;
+}
+.ticon-rank {
+  position: absolute; right: 0; bottom: -3px;
+  display: inline-flex; align-items: flex-end; justify-content: center;
+  min-width: 12px; height: 14px;
+  font-family: var(--font-ui); font-size: 11px; font-weight: 800;
+  line-height: 1; letter-spacing: -0.04em;
+  color: var(--card-icon);
+}
+/* Фигурная карта: знак ранга + масть в правом нижнем углу. Кружок-подложка
+   масти НЕ зависит от --bg: знак лежит на разных поверхностях (панель истории,
+   плитка календаря, кнопка пикера, слот ручного), и голый --bg давал видимый
+   чужой тёмный диск. Полупрозрачное затемнение подстраивается под любую
+   фактическую поверхность. Цвет знака масти = --card-icon. */
+.ticon--court .ticon-art { position: absolute; inset: 0; }
+.ticon-corner {
+  position: absolute; right: -2px; bottom: -2px;
+  width: 40%; height: 40%; color: var(--card-icon); line-height: 0;
+  background: rgba(10, 7, 15, 0.55); border-radius: 50%;
+}
+.ticon-corner svg { display: block; width: 100%; height: 100%; }
+
+/* Крупный акцентный знак: мягкий одноразовый перелив золотом.
+   Второй слой — та же геометрия с gradient(currentColor) и меняющейся
+   прозрачностью. Анимируются только opacity/transform этого слоя, ни один
+   path не трогается. Прогрессивное улучшение: без поддержки или при
+   reduce-motion остаётся статичный знак. */
+.ticon--hero .ticon-art { position: relative; }
+.ticon--hero .ticon-shine {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  display: block;
+}
+.ticon--hero .ticon-shine svg { display: block; width: 100%; height: 100%; }
+.ticon--hero.ticon--play .ticon-shine {
+  animation: ticonShimmer 1.4s ease-in-out 1 both;
+}
+@keyframes ticonShimmer {
+  0%   { opacity: 0; transform: translateX(-16%); }
+  30%  { opacity: 0.9; }
+  100% { opacity: 0; transform: translateX(16%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticon--hero.ticon--play .ticon-shine { animation: none; opacity: 0; }
+}
 
 /* Полноэкранная заглушка «открой внутри Telegram» (screen-noauth). */
 .empty-state {
@@ -1281,7 +1424,7 @@ body {
 .cal-cell.clickable { cursor: pointer; }
 .cal-cell.clickable:active { transform: scale(0.95); }
 .cal-num { font-size: 11px; opacity: 0.55; position: absolute; top: 3px; left: 5px; }
-.cal-emoji { font-size: 18px; line-height: 1; }
+.cal-emoji { font-size: 18px; line-height: 1; display: grid; place-items: center; }
 .cal-lock { position: absolute; bottom: 2px; right: 3px; font-size: 9px; }
 .cal-legend { margin-top: 14px; font-size: 12px; opacity: 0.55; text-align: center; }
 
@@ -2274,6 +2417,13 @@ body {
     var(--panel);
 }
 .wb-bar { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); }
+/* Луна раскладов рядом с заголовком «Моей недели»: существующий SVG,
+   размер строки заголовка, высоту карточки не меняет. */
+.wb-ico { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 5px; vertical-align: -2px; line-height: 0; color: var(--card-icon); }
+.wb-ico svg { display: block; width: 100%; height: 100%; }
+/* Заголовок — в строку с луной (сам он block, и луна уходила под него).
+   Текст заголовка остаётся в отдельном узле: перевод пишет textContent. */
+.wb-title { display: inline; }
 
 /* ---- Таббар: матовое стекло + свечение активной вкладки ---- */
 .tabbar {
@@ -2593,3 +2743,10 @@ body {
 
 /* Кнопка входа в кабинет канала: заметная, сразу под заголовком. */
 .admin-channel-cta { margin: 4px 0 14px; }
+
+/* Диагностика кабинета: кто публикует и куда. Read-only, без кнопок. */
+.ch-diag {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 9px 11px; border-radius: 10px;
+  background: var(--tint); border: 1px solid var(--panel-border);
+}

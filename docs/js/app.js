@@ -67,8 +67,159 @@
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
+    if (text != null) {
+      // Узел (например, цена со SVG-знаком) вставляем, а не приводим к строке.
+      if (typeof text === "object" && text.nodeType === 1) e.appendChild(text);
+      else e.textContent = text;
+    }
     return e;
+  }
+
+  // ========================================================
+  //  Карточные знаки (SVG). Один рендерер на все места, см. card-icon.js.
+  //  Возвращает <span class="ticon"> или null, если спрайт не загрузился
+  //  (тогда вызывающий оставляет эмодзи-фолбэк как раньше).
+  // ========================================================
+  function cardIcon(cardId, ctx, reversed, label, emoji) {
+    if (typeof window.renderCardIcon !== "function") return null;
+    var node = window.renderCardIcon(cardId, {
+      context: ctx,
+      reversed: !!reversed,
+      label: label || "",
+      fallbackEmoji: emoji
+    });
+    return node;
+  }
+
+  // Кладёт знак в контейнер, заменяя прежнее содержимое. Если знака нет —
+  // пишет эмодзи-фолбэк (только для действительно неизвестного id).
+  function putCardIcon(host, cardId, ctx, reversed, label, emoji) {
+    if (!host) return false;
+    var node = cardIcon(cardId, ctx, reversed, label, emoji);
+    if (!node) return false;
+    host.textContent = "";
+    host.appendChild(node);
+    return true;
+  }
+
+  // ========================================================
+  //  UI-знаки (SVG). Один рендерер на все места, см. ui-icon.js.
+  // ========================================================
+  function uiIcon(iconId, opts) {
+    if (typeof window.renderUiIcon !== "function") return null;
+    return window.renderUiIcon(iconId, opts || {});
+  }
+  // Кладёт знак в контейнер, заменяя прежнее содержимое.
+  function putUiIcon(host, iconId, opts) {
+    if (!host) return false;
+    var node = uiIcon(iconId, opts);
+    if (!node) return false;
+    host.textContent = "";
+    host.appendChild(node);
+    return true;
+  }
+
+  // ---- Карта «сущность -> знак» (frontend-граница; API и БД не меняются) ----
+  // Backend отдаёт только эмодзи. Стабильный id сущности сопоставляем со
+  // знаком здесь; локализованные названия не парсим.
+  // Трактователи: id из interpreters.py.
+  var INTERP_ICON = {
+    tarolog: "interpreter.tarologist", ded: "interpreter.garage",
+    motivator: "interpreter.motivator", stoic: "interpreter.stoic",
+    psycholog: "interpreter.psychologist", philosoph: "interpreter.philosopher",
+    critic: "interpreter.critic", goose: "interpreter.goose"
+  };
+  // Звание: title_index 1..13 из ranks.py (снизу вверх).
+  var RANK_ICON = [
+    "rank.gosling", "rank.hatchling", "rank.novice", "rank.seeker",
+    "rank.card_reader", "rank.interpreter", "rank.adept", "rank.keeper",
+    "rank.mystagogue", "rank.master", "rank.oracle", "rank.archmage",
+    "rank.supreme"
+  ];
+  // Квесты: id из quests.py.
+  var QUEST_ICON = {
+    sub_channel: "ui.channel", sub_chat: "ui.chat", watch_video: "ui.video",
+    daily_checkin: "currency.grain", launch_bonus: "ui.gift"
+  };
+  // Колоды и рубашки: id из decks.py.
+  var DECK_ICON = { gothic_rose: "deck.gothic_rose", skverna: "deck.skverna" };
+  var BACK_ICON = { rose: "deck.gothic_rose", key: "rank.keeper" };
+  // Награды календаря. Ключ награды (rewards.py) имеет вид
+  // «вид:хвост»: milestone:<дни>, holiday:<дата>, friday13:<дата>,
+  // moon:<дата>, sunday:<год>-W<неделя>, custom:<id>.
+  var MILESTONE_ICON = {
+    3: "rank.hatchling", 7: "nav.calendar", 14: "currency.star",
+    20: "rank.keeper", 30: "ui.gift", 50: "interpreter.tarologist",
+    100: "ui.trophy"
+  };
+  var HOLIDAY_ICON = {
+    "01-01": "season.fireworks", "02-02": "rank.novice",
+    "03-20": "season.spring_equinox", "04-30": "season.walpurgis",
+    "06-21": "season.summer_solstice", "09-22": "season.autumn_equinox",
+    "10-31": "season.samhain", "12-21": "season.winter_solstice",
+    "12-31": "season.fireworks"
+  };
+  // Луна: СУЩЕСТВУЮЩИЙ line-SVG луны из набора раскладов (луна — «Карта дня»
+  // и лунные награды). Ничего нового не рисуем: это <use> на карточный знак
+  // Луны (ti-m18) того же языка линий, что и прочие метафоры раскладов.
+  var MOON_SYMBOL = "ti-m18";
+  // Знак по ключу награды. Неизвестный ключ -> null (нейтральный фолбэк).
+  function rewardIconId(key) {
+    if (!key) return null;
+    var i = key.indexOf(":");
+    var kind = i < 0 ? key : key.slice(0, i);
+    var tail = i < 0 ? "" : key.slice(i + 1);
+    if (kind === "milestone") return MILESTONE_ICON[Number(tail)] || null;
+    if (kind === "holiday") return HOLIDAY_ICON[tail.slice(5)] || null;
+    if (kind === "friday13") return "season.friday_13";
+    if (kind === "moon" || kind === "sunday") return MOON_SYMBOL;
+    if (kind === "custom") return "ui.gift";
+    return null;
+  }
+
+  // Статические UI-знаки: разметка объявляет знак атрибутами
+  // data-ui-icon / data-ui-ctx / data-ui-size, здесь он вставляется.
+  // data-ui-spread — знак КАРТОЧНОГО спрайта (например, луна раскладов):
+  // тот же проход, <use> на существующий symbol, без новой геометрии.
+  function syncUiIcons(root) {
+    root = root || document;
+    root.querySelectorAll("[data-ui-icon]").forEach(function (host) {
+      var id = host.getAttribute("data-ui-icon");
+      if (host.getAttribute("data-ui-done") === id) return;
+      host.setAttribute("data-ui-done", id);
+      var ctx = host.getAttribute("data-ui-ctx") || "action";
+      var size = Number(host.getAttribute("data-ui-size")) || 0;
+      var opts = { context: ctx };
+      if (size) opts.size = size;
+      putUiIcon(host, id, opts);
+    });
+    root.querySelectorAll("[data-ui-spread]").forEach(function (host) {
+      var ref = host.getAttribute("data-ui-spread");
+      if (host.getAttribute("data-ui-done") === ref) return;
+      host.setAttribute("data-ui-done", ref);
+      host.textContent = "";
+      host.insertAdjacentHTML("beforeend",
+        '<svg viewBox="0 0 350 350" fill="currentColor" aria-hidden="true" focusable="false">' +
+        '<use href="#' + ref + '"/></svg>');
+    });
+  }
+
+  // Одноразовый «перелив» на крупном знаке (hero / открытая карта).
+  // Полностью отключается при prefers-reduced-motion; при отсутствии поддержки
+  // остаётся статичный знак — анимация лишь прогрессивное улучшение.
+  var heroShimmerSeen = {};
+  function playHeroShimmer(node) {
+    if (!node || !node.classList) return;
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    } catch (e) {}
+    var key = node.getAttribute("data-card") || "";
+    if (key && heroShimmerSeen[key]) return;   // повторный рендер не перезапускает
+    if (key) heroShimmerSeen[key] = true;
+    node.classList.add("ticon--play");
+    node.addEventListener("animationend", function () {
+      node.classList.remove("ticon--play");
+    }, { once: true });
   }
 
   // Для кликабельных элементов, которые не <button>: клавиатура + роль для читалки.
@@ -146,7 +297,8 @@
     if (!t) return;
     t.classList.remove("ok", "warn", "err");
     t.classList.add(kind || "ok");
-    t.textContent = msg;
+        if (typeof msg === "string") t.textContent = msg;
+    else { t.textContent = ""; t.appendChild(msg); }
     t.hidden = false;
     // Сначала отменяем прежний таймер и обнуляем ссылку — и только потом
     // перезаписываем. Иначе при двух быстрых тостах подряд вторая запись
@@ -388,10 +540,41 @@
     return (state.coins && state.coins.balance) || 0;
   }
 
-  function fmtCoins(n) { return "🌾 " + n; }
-  function fmtStars(n) { return "⭐ " + n; }
+    // Доступное имя цены: «25 зёрен» / «199 звёзд», не только число.
+  function grainWord(n) {
+    var f = (state.coins && state.coins.forms) || null;
+    return coinWord(n, f) || T("coins.head_label");
+  }
+  function starWord(n) {
+    n = Math.abs(n) % 100;
+    var n1 = n % 10;
+    if (langCode() === "ru" || langCode() === "uk") {
+      if (n > 10 && n < 20) return T("coins.star_many");
+      if (n1 === 1) return T("coins.star_one");
+      if (n1 > 1 && n1 < 5) return T("coins.star_few");
+    }
+    return T("coins.star_many");
+  }
+  // Знак валюты + число -> <span class="uprice">. Цвет наследуется от родителя.
+  // Размер знака — 1em строки слота (не фикс. px): ценовая строка не становится
+  // выше, чем была с текстом.
+  function priceNode(n, iconId, word) {
+    var box = el("span", "uprice");
+    var ico = uiIcon(iconId, { context: "currency" });
+    if (ico) {
+      ico.style.width = "1em";
+      ico.style.height = "1em";
+      box.appendChild(ico);
+    }
+    box.appendChild(el("span", "uprice-n", String(n)));
+    box.setAttribute("role", "img");
+    box.setAttribute("aria-label", n + " " + (word || ""));
+    return box;
+  }
+  function fmtCoins(n) { return priceNode(n, "currency.grain", grainWord(n)); }
+  function fmtStars(n) { return priceNode(n, "currency.star", starWord(n)); }
 
-  // Подпись цены для второй строки кнопки: «бесплатно» / «за 25 🌾» / «за 5 ⭐».
+  // Подпись цены для второй строки кнопки: «бесплатно» / «за 25 зёрен» / «за 5 звёзд».
   function drawPriceLabel(key) {
     var free = freeLeftOf(key);
     if (free === Infinity || (free !== null && free > 0)) return T("price.free");
@@ -403,7 +586,7 @@
     return T("price.stars", { n: p.price_stars || 0 });
   }
 
-  /* Бейдж цены на карточке: «🌾 25 · ⭐ 5».
+  /* Бейдж цены на карточке: знак + 25 (зёрна) · знак + 5 (звёзды).
    muted=true — цену уже показали в шапке группы, второй раз не дублируем. */
   function spreadPriceBadge(key, muted) {
     if (muted) return null;
@@ -462,7 +645,7 @@
     var tone = $("#reader-pill-tone");
     var state = $("#reader-pill-state");
     var fill = $("#reader-pill-bar-fill");
-    if (em) em.textContent = it.emoji || "\uD83D\uDD2E";
+        putUiIcon(em, INTERP_ICON[it.id], { context: "interpreter", size: 20, label: it.name || "", entity: it.id });
     if (nm) nm.textContent = it.name || T("reader.fallback_name");
     if (tone) tone.textContent = it.tagline || "";
     if (state) {
@@ -510,7 +693,9 @@
       if (!r.available && !r.premium_selectable) card.classList.add("locked");
 
       var head = el("div", "reader-head");
-      head.appendChild(el("span", "reader-emoji", r.emoji || "\uD83D\uDD2E"));
+            var rem = el("span", "reader-emoji");
+      putUiIcon(rem, INTERP_ICON[r.id], { context: "interpreter", size: 26, label: r.name || "", entity: r.id });
+      head.appendChild(rem);
       var titleWrap = el("div", "reader-title-wrap");
       titleWrap.appendChild(el("div", "reader-name", r.name || ""));
       if (r.tagline) titleWrap.appendChild(el("div", "reader-tagline", r.tagline));
@@ -845,7 +1030,7 @@
   }
 
   function updateStars(limits) {
-    // При включённой валюте шапку занимает 🌾-пилюля, а остаток бесплатных
+    // При включённой валюте шапку занимает пилюля зёрен, а остаток бесплатных
     // раскладов уходит на карточки каталога (бейдж «Бесплатно»/остаток).
     // Иначе в шапке рядом стояли две конкурирующие цифры.
     var slot = $("#stars");
@@ -918,67 +1103,12 @@
   // Темы отличаются не только цветом, но и иконками: нуар — антикварные
   // плотные глифы, фиолет — лёгкие «звёздные». Один источник для групп,
   // подкарточек и hero, чтобы набор всегда менялся согласованно.
-  var THEME_GLYPHS = {
-    noir: {
-      heroDaily: "\u263E",   // ☾
-      groups: {
-        daily: "\u263E",     // ☾ — полумесяц
-        triple: "\u2736",    // ✶ — шестилучевая звезда
-        cross: "\u271A",     // ✚ — плотный крест
-        celtic: "\u2748"     // ❈ — розетка
-      },
-      spreads: {
-        single: "\u263E",     // ☾ — полумесяц (карта дня)
-        one: "\u25C8",        // ◈ — ромб с точкой
-        three: "\u2736",      // ✶ — звезда
-        three_sit: "\u25C7",  // ◇ — ромб
-        three_mind: "\u2756", // ❖ — ромб с точками
-        three_cause: "\u29D7", // ⧗ — песочные часы (время)
-        cross4: "\u271A",     // ✚ — крест
-        cross5: "\u271B",     // ✛ — крест с каплями
-        celtic: "\u2748"      // ❈ — розетка
-      }
-    },
-    violet: {
-      heroDaily: "\u263D",   // ☽
-      groups: {
-        daily: "\u263D",     // ☽ — тонкий полумесяц
-        triple: "\u2727",    // ✧ — восьмилучевая искра
-        cross: "\u22B9",     // ⊹ — звёздочка-крест
-        celtic: "\u2726"     // ✦ — четырёхлучевая звезда
-      },
-      spreads: {
-        single: "\u263D",     // ☽ — полумесяц
-        one: "\u25C8",        // ◈ — ромб с точкой
-        three: "\u2727",      // ✧ — искра
-        three_sit: "\u25C7",  // ◇ — ромб
-        three_mind: "\u2756", // ❖ — ромб с точками
-        three_cause: "\u29D7", // ⧗ — песочные часы
-        cross4: "\u22B9",     // ⊹ — звёздочка
-        cross5: "\u2042",     // ⁂ — астеризм
-        celtic: "\u2726"      // ✦ — звезда
-      }
-    }
-  };
-
   function currentTheme() {
     return (document.documentElement.getAttribute("data-theme") === "violet") ? "violet" : "noir";
   }
-  function groupGlyph(g) {
-    var set = THEME_GLYPHS[currentTheme()];
-    return (set.groups && set.groups[g]) || "\u2726";
-  }
-  function spreadGlyph(key, fallbackEmoji) {
-    var set = THEME_GLYPHS[currentTheme()];
-    return (set.spreads && set.spreads[key]) || fallbackEmoji || "\u2726";
-  }
-  // Перекраска «иконок» при смене темы: все элементы с data-glyph в разметке.
-  function refreshThemeGlyphs() {
-    var set = THEME_GLYPHS[currentTheme()];
-    $all("[data-glyph]").forEach(function (n) {
-      n.textContent = set[n.getAttribute("data-glyph")] || n.textContent;
-    });
-  }
+  // Знаки не зависят от темы (цвет наследуется), но при смене темы их нужно
+  // перерисовать, если спрайт ещё не был готов при первой отрисовке.
+  function refreshThemeGlyphs() { syncUiIcons(); }
 
   // ---- Атмосферные line-иконки раскладов (SVG) ----
   // Единый стиль: viewBox 24, stroke = currentColor (цвет даёт тема),
@@ -1030,17 +1160,26 @@
     triple: ICON_FAN,
     cross: ICON_CROSSLET
   };
+  // Расклады/группы, чей знак берётся из готового спрайта (не строка SVG).
+  var SPREAD_USE = { daily: MOON_SYMBOL, single: MOON_SYMBOL };
   function iconSvg(key) {
     return SPREAD_ICONS[key] || GROUP_ICONS[key] || null;
   }
+  // Кружок-иконка с существующим SVG-знаком из спрайта (луна раскладов).
+  // viewBox карточных знаков — 350; цвет наследуется, как у line-иконок.
+  function iconUse(symbol) {
+    return '<svg viewBox="0 0 350 350" fill="currentColor" aria-hidden="true">'
+      + '<use href="#' + symbol + '"/></svg>';
+  }
   // Кладёт в кружок-иконку SVG; если своего нет — текстовый глиф темы.
-  function fillIcon(node, key, fallbackGlyph) {
+  function fillIcon(node, key) {
     var svg = iconSvg(key);
+    if (SPREAD_USE[key]) svg = iconUse(SPREAD_USE[key]);
+    // Своего SVG нет только у неизвестного ключа: оставляем кружок пустым,
+    // никаких случайных знаков.
     if (svg) {
       node.innerHTML = svg;
       node.classList.add("ico-svg");
-    } else {
-      node.textContent = fallbackGlyph;
     }
     return node;
   }
@@ -1098,7 +1237,7 @@
     });
   }
 
-  // Групповая цена: «🌾 25 · ⭐ 5» одной строкой. Возвращает null, если цены
+  // Групповая цена: знак+25 (зёрна) · знак+5 (звёзды) одной строкой. Возвращает null, если цены
   // внутри группы разные — тогда ценник остаётся на карточках.
   function groupPriceNode(items) {
     items = pricedItems(items);
@@ -1123,11 +1262,11 @@
     return box;
   }
 
-  // Мягкая цена для группы с разными ценами (кресты): «от 40 🌾».
+  // Мягкая цена для группы с разными ценами (кресты): «от 40 зёрен».
   // Видна только у свёрнутого аккордеона — в раскрытом цены стоят на карточках.
   function groupSoftPriceNode(items) {
     // Карта дня (0/0) не продаётся — в «от N» она не участвует, иначе
-    // группа «На день» показывала бы бессмысленное «от ⭐ 0».
+    // группа «На день» показывала бы бессмысленное «от 0 звёзд».
     items = pricedItems(items);
     if (!items || items.length < 2) return null;
     var minCoins = null, minStars = null, coinsOn = !!(state.coins && state.coins.active);
@@ -1178,7 +1317,7 @@
     head.setAttribute("aria-expanded", collapsed ? "false" : "true");
     var main = el("div", "group-head-main");
     // Иконка в кружке слева от заголовка (SVG-метафора или глиф темы)
-    main.appendChild(fillIcon(el("div", "group-glyph"), g, groupGlyph(g)));
+    main.appendChild(fillIcon(el("div", "group-glyph"), g));
     main.appendChild(el("span", "group-title", GROUP_TITLES[g] ? T(GROUP_TITLES[g]) : g));
     main.appendChild(el("span", "group-count", String(items.length)));
     head.appendChild(main);
@@ -1191,7 +1330,7 @@
     if (price) side.appendChild(price);
     else {
       // Разные цены (кресты): общая цена не имеет смысла внутри раскрытого
-      // списка, но у свёрнутой шапки «от 40 🌾» даёт порядок величины.
+      // списка, но у свёрнутой шапки «от 40 зёрен» даёт порядок величины.
       var soft = groupSoftPriceNode(items);
       if (soft) {
         if (collapsed) soft.classList.add("show");
@@ -1225,7 +1364,7 @@
       var willCollapse = !group.classList.contains("collapsed");
       group.classList.toggle("collapsed");
       head.setAttribute("aria-expanded", willCollapse ? "false" : "true");
-      // «от 40 🌾» показываем только в свёрнутом виде: у раскрытой группы
+      // «от 40 зёрен» показываем только в свёрнутом виде: у раскрытой группы
       // цены стоят на карточках, и мягкая цифра в шапке только мешает.
       var soft = side.querySelector(".group-price-soft");
       if (soft) soft.classList.toggle("show", willCollapse);
@@ -1277,7 +1416,7 @@
     if (priceInHead) btn.classList.add("price-in-head");
     btn.setAttribute("data-spread", s.key);
     // SVG-метафора в кружке; нет своей — текстовый глиф темы
-    var ico = fillIcon(el("div", "spread-ico"), s.key, spreadGlyph(s.key, s.emoji));
+    var ico = fillIcon(el("div", "spread-ico"), s.key);
     btn.appendChild(ico);
     var body = el("div", "spread-body");
     var meta = spreadTitle(s);
@@ -1347,7 +1486,8 @@
     var btn = el("button", "pending-spread" + (compact ? " ps-compact" : ""));
     btn.setAttribute("type", "button");
     btn.appendChild(el("span", "ps-flag", ""));
-    var ico = el("span", "ps-ico", "🃏");
+    var ico = el("span", "ps-ico");
+    putUiIcon(ico, "ui.collection", { context: "action", size: 20 });
     ico.setAttribute("aria-hidden", "true");
     btn.appendChild(ico);
     var main = el("span", "ps-main");
@@ -1418,7 +1558,9 @@
     head.setAttribute("type", "button");
     head.setAttribute("aria-expanded", "false");
     var main = el("div", "group-head-main");
-    main.appendChild(el("div", "group-glyph ps-head-glyph", "🃏"));
+    var pglyph = el("div", "group-glyph ps-head-glyph ico-svg");
+    pglyph.innerHTML = iconSvg("one");
+    main.appendChild(pglyph);
     main.appendChild(el("span", "group-title", T("pending.group")));
     main.appendChild(el("span", "group-count", String(items.length)));
     head.appendChild(main);
@@ -1486,7 +1628,9 @@
   // ---- Звание (rank) на главной ----
   function renderRank(rank) {
     if (!rank) return;
-    var em = $("#rank-emoji"); if (em) em.textContent = rank.title_emoji || "✦";
+        var em = $("#rank-emoji");
+    if (em) putUiIcon(em, RANK_ICON[(rank.title_index || 1) - 1],
+      { context: "rank", size: 26, label: rank.title || "", entity: "title_index=" + (rank.title_index || 1) });
     var t = $("#rank-title"); if (t) t.textContent = rank.title || "";
     var d = $("#rank-degree"); if (d) d.textContent = T("rank.degree", { roman: rank.degree_roman || "" });
     var f = $("#rank-bar-fill"); if (f) f.style.width = (rank.progress_pct || 0) + "%";
@@ -1784,19 +1928,38 @@
       back.appendChild(bimg);
     } else { back.classList.add("noimg"); back.textContent = "✧"; }
 
-    // Лицо (front) — картинка уже повёрнута на сервере при rev=1
+    // Лицо (front) — картинка уже повёрнута на сервере при rev=1.
+    // Нет арта — крупный знак карты (64px) вместо эмодзи-фолбэка.
     var front = el("div", "face front");
+    var showFrontFallback = function () {
+      front.classList.add("noimg");
+      front.textContent = "";
+      var flabel = window.tarotIconLabel
+        ? window.tarotIconLabel(card.id, card.name)
+        : (card.name || "");
+      var node = cardIcon(card.id, "hero", card.reversed, flabel, card.emoji);
+      if (node) {
+        front.appendChild(node);
+        // Перелив — только на акцентной одиночной карте (карта дня / одна
+        // карта), никогда на раскладе из нескольких карт одновременно.
+        if (cur && cur.cards && cur.cards.length === 1 && idx === 0) {
+          playHeroShimmer(node);
+        }
+      } else {
+        front.textContent = card.emoji || "🃏";
+      }
+    };
     if (card.image) {
       var fimg = document.createElement("img");
       fimg.alt = card.name || "";
       fimg.onload = function () { fimg.classList.add("loaded"); };
-      fimg.onerror = function () { front.classList.add("noimg"); front.textContent = card.emoji || "🃏"; fimg.remove(); };
+      fimg.onerror = function () { showFrontFallback(); fimg.remove(); };
       // ol=0 — без нижней тарелки «прямая/перевёрнутая», которую дорисовывает
       // сервер: на столе ориентацию показывает верхний .orient-flag (QA-3).
       fimg.src = API + card.image + (card.image.indexOf("?") >= 0 ? "&ol=0" : "?ol=0");
       if (fimg.complete && fimg.naturalWidth) fimg.classList.add("loaded");
       front.appendChild(fimg);
-    } else { front.classList.add("noimg"); front.textContent = card.emoji || "🃏"; }
+    } else { showFrontFallback(); }
     // Ориентация — лёгкая подпись ВВЕРХУ карты: внизу у самой PNG-рубашки
     // своя тарелка «ПЕРЕВЁРНУТАЯ/ПРЯМАЯ», жёлтая пилюля снизу дублировала её
     // и выбивалась из стиля (QA-3, скриншот владельца).
@@ -2015,7 +2178,8 @@
     var included = !!dd.included && !dd.free && (dd.daily_premium || 0) > 0;
     if (f && f.monetization_active && !included) {
       price.hidden = false;
-      price.textContent = "⭐ " + (dd.price_stars || "");
+          price.textContent = "";
+    price.appendChild(priceNode(dd.price_stars || 0, "currency.star", starWord(dd.price_stars || 0)));
     } else {
       price.hidden = true;
     }
@@ -2139,7 +2303,14 @@
     var src = (!whole && card && card.image)
       ? (API + card.image + (card.image.indexOf("?") >= 0 ? "&ol=0" : "?ol=0"))
       : "";
-    glyph.textContent = whole ? "🔮" : ((card && card.emoji) || "🃏");
+    // Пока арт грузится/если его нет — знак карты (не эмодзи).
+    glyph.textContent = "";
+        if (whole) {
+      putUiIcon(glyph, "ui.chat", { context: "action", size: 28, label: T("chat.whole_spread") });
+    } else if (!putCardIcon(glyph, card && card.id, "hero", card && card.reversed,
+                            "", card && card.emoji)) {
+      glyph.textContent = (card && card.emoji) || "🃏";
+    }
     img.alt = whole ? "" : ((card && card.name) || "");
     if (!src) {
       img.hidden = true;
@@ -2387,7 +2558,11 @@
         }
         item.appendChild(sw);
         var info = el("div", "deck-info");
-        info.appendChild(el("div", "deck-title", (d.emoji ? d.emoji + " " : "") + d.name));
+                var dtitle = el("div", "deck-title");
+        var dicon = uiIcon(DECK_ICON[d.id], { context: "deck", size: 18, entity: d.id });
+        if (dicon) dtitle.appendChild(dicon);
+        dtitle.appendChild(el("span", "deck-title-name", d.name));
+        info.appendChild(dtitle);
         info.appendChild(el("div", "deck-desc", d.description || ""));
         item.appendChild(info);
         var action = el("div", "deck-action");
@@ -2405,7 +2580,8 @@
           use.onclick = function () { selectDeck(d.id); };
           action.appendChild(use);
         } else {
-          var buy = el("button", "btn-mini ghost", "⭐ " + d.price_stars);
+                    var buy = el("button", "btn-mini ghost");
+          buy.appendChild(priceNode(d.price_stars, "currency.star", starWord(d.price_stars)));
           buy.onclick = (function (deck) {
             return function () { startPurchase("deck:" + deck.id, function () { loadDecks(); loadDeckPill(); }); };
           })(d);
@@ -2432,11 +2608,29 @@
       var img = document.createElement("img");
       img.src = API + b.url;
       img.alt = "";
-      img.onerror = function () { thumb.classList.add("noimg"); thumb.textContent = b.emoji || "\u2726"; img.remove(); };
+      // Нет картинки рубашки — знак колоды. Он живёт в своём элементе,
+      // чтобы не затирать замок, который лежит в том же thumb.
+      var ph = el("span", "back-thumb-glyph");
+      putUiIcon(ph, BACK_ICON[b.id], { context: "deck", size: 30, entity: b.id });
+      ph.hidden = true;
+      img.onerror = function () {
+        thumb.classList.add("noimg");
+        ph.hidden = false;
+        img.remove();
+      };
+      thumb.appendChild(ph);
       thumb.appendChild(img);
-      if (!b.unlocked) thumb.appendChild(el("span", "back-lock", "\uD83D\uDD12"));
+      if (!b.unlocked) {
+        var lock = el("span", "back-lock");
+        putUiIcon(lock, "ui.lock", { context: "action", size: 14, label: T("calendar.locked") });
+        thumb.appendChild(lock);
+      }
       item.appendChild(thumb);
-      item.appendChild(el("div", "back-name", (b.emoji ? b.emoji + " " : "") + b.name));
+      var bname = el("div", "back-name");
+      var bicon = uiIcon(BACK_ICON[b.id], { context: "deck", size: 14, entity: b.id });
+      if (bicon) bname.appendChild(bicon);
+      bname.appendChild(el("span", "back-name-text", b.name));
+      item.appendChild(bname);
       var status;
       if (b.id === backs.selected) status = el("div", "back-status ok", "\u2713 " + T("decks.selected"));
       else if (b.unlocked) status = el("div", "back-status", T("decks.buy"));
@@ -2496,9 +2690,26 @@
         }
         if (h.verdict) top.appendChild(el("span", "verdict-dot v-" + h.verdict, ""));
         item.appendChild(top);
-        var names = (h.cards || []).map(function (c) { return (c.emoji || "") + c.name + (c.reversed ? " ⇅" : ""); }).join(" · ");
-        item.appendChild(el("div", "hist-cards", names));
+        // История — только знаки, без имён карт: имена и позиции видны после
+        // открытия расклада, а освободившееся место даёт знаку 32px.
+        var row = el("div", "hist-cards");
+        (h.cards || []).forEach(function (c) {
+          var cell = el("span", "hc");
+          var label = window.tarotIconLabel
+            ? window.tarotIconLabel(c.id, c.name)
+            : (c.name || "");
+          var node = cardIcon(c.id, "history", c.reversed, label, c.emoji);
+          if (node) {
+            cell.appendChild(node);
+          } else {
+            cell.textContent = (c.emoji || "") + (c.name || "") + (c.reversed ? " ⇅" : "");
+          }
+          row.appendChild(cell);
+        });
+        item.appendChild(row);
         onActivate(item, function () { openHistItem(h.id); });
+        item.setAttribute("aria-label",
+          (labelFor(h.type) || "") + " · " + (h.cards || []).length + " " + cardWord((h.cards || []).length));
         list.appendChild(item);
       });
     }).catch(handleError);
@@ -2541,7 +2752,13 @@
           im.src = API + c.image;
           im.alt = c.name || "";
           im.loading = "lazy";
-          im.onerror = function () { img.classList.add("noimg"); img.textContent = c.emoji || "🃏"; im.remove(); };
+          im.onerror = function () {
+            img.classList.add("noimg"); img.textContent = "";
+            if (!putCardIcon(img, c.id, "hero", false, c.name, c.emoji)) {
+              img.textContent = c.emoji || "🃏";
+            }
+            im.remove();
+          };
           img.appendChild(im);
         } else if (hasBackArt && c.back) {
           // Есть реальная рубашка (webp/png) — показываем её вместо «?».
@@ -2685,10 +2902,12 @@
 
     var btn = el("button", "btn-premium week-cta");
     btn.innerHTML = canCoins
-      ? '<span class="bp-ico">🌾</span><span class="bp-label">' + T("week.get_free") + '</span>' +
-        '<span class="bp-price">' + T("week.get_coins", { coins: priceCoins, bal: bal }) + '</span>'
-      : '<span class="bp-ico">⭐</span><span class="bp-label">' + T("week.get_free") + '</span>' +
-        '<span class="bp-price">' + T("week.get_stars", { stars: priceStars }) + '</span>';
+            ? '<span class="bp-ico"></span><span class="bp-label">' + T("week.get_free") + '</span>' +
+        '<span class="bp-price">' + T("week.get_coins", { coins: priceCoins, bal: bal, grains: grainWord(priceCoins), grainsBal: grainWord(bal) }) + '</span>'
+            : '<span class="bp-ico"></span><span class="bp-label">' + T("week.get_free") + '</span>' +
+        '<span class="bp-price">' + T("week.get_stars", { n: priceStars }) + '</span>';
+        putUiIcon(btn.querySelector(".bp-ico"), canCoins ? "currency.grain" : "currency.star",
+      { context: "action", size: 20 });
     btn.onclick = function () {
       // Основная кнопка делает РОВНО то, что написано: зёрна → redeem,
       // звёзды → инвойс. Молчаливого списания нет.
@@ -2777,9 +2996,10 @@
                 : T("week.open"));
           body.appendChild(el("div", "week-locked-note", hint));
           var getBtn = el("button", "btn-premium week-cta");
-          getBtn.innerHTML = '<span class="bp-ico">🌙</span>' +
+          getBtn.innerHTML = '<span class="bp-ico"></span>' +
             '<span class="bp-label">' + T("week.get_free") + '</span>' +
             '<span class="bp-price">' + T("price.free") + '</span>';
+                    putUiIcon(getBtn.querySelector(".bp-ico"), MOON_SYMBOL, { context: "action", size: 20 });
           getBtn.onclick = function () { claimWeek(); };
           body.appendChild(getBtn);
         } else {
@@ -2952,14 +3172,14 @@
       uk: "\u0414\u043e \u0440\u043e\u0437\u043a\u043b\u0430\u0434\u0443"
     },
     "ui.title_spread":       { ru: "\u0420\u0430\u0441\u043a\u043b\u0430\u0434", en: "Spread", uk: "\u0420\u043e\u0437\u043a\u043b\u0430\u0434" },
-    "ui.title_manual":       { ru: "◈ Ручной ввод", en: "◈ Manual entry", uk: "◈ Ручне введення" },
-    "ui.title_calendar":     { ru: "☾ Календарь дня", en: "☾ Day calendar", uk: "☾ Календар дня" },
+    "ui.title_manual":       { ru: "Ручной ввод", en: "Manual entry", uk: "Ручне введення" },
+    "ui.title_calendar":     { ru: "Календарь дня", en: "Day calendar", uk: "Календар дня" },
     "ui.title_decks":        { ru: "Колоды", en: "Decks", uk: "Колоди" },
     "ui.title_history":      { ru: "История", en: "History", uk: "Історія" },
-    "ui.title_week":         { ru: "✩ Моя неделя", en: "✩ My week", uk: "✩ Мій тиждень" },
-    "ui.title_collection":   { ru: "❖ Коллекция", en: "❖ Collection", uk: "❖ Колекція" },
-    "ui.title_interpreters": { ru: "✧ Трактователи", en: "✧ Interpreters", uk: "✧ Тлумачі" },
-    "ui.title_quests":       { ru: "🌾 Тропа Гуся", en: "🌾 Goose Trail", uk: "🌾 Стежка Гусеня" },
+    "ui.title_week":         { ru: "Моя неделя", en: "My week", uk: "Мій тиждень" },
+    "ui.title_collection":   { ru: "Коллекция", en: "Collection", uk: "Колекція" },
+    "ui.title_interpreters": { ru: "Трактователи", en: "Interpreters", uk: "Тлумачі" },
+    "ui.title_quests":       { ru: "Тропа Гуся", en: "Goose Trail", uk: "Стежка Гусеня" },
     "ui.title_stats":        { ru: "◇ Статистика", en: "◇ Stats", uk: "◇ Статистика" },
     "ui.day_hero_eyebrow":   { ru: "Сегодня", en: "Today", uk: "Сьогодні" },
     "ui.day_hero_title":     { ru: "Карта дня", en: "Card of the day", uk: "Карта дня" },
@@ -3017,11 +3237,34 @@
   }
 
   // Перевод динамических строк. Единая точка: код страниц зовёт T("ключ").
+  // {grains} / {stars} — слово валюты с формой числа («25 зёрен», «199 звёзд»):
+  // в текстовых строках (textContent, конкатенация) SVG-знак поставить нельзя,
+  // поэтому валюта читается словами. Если вызывающий не передал слово, форма
+  // берётся по числу {n}, чтобы плейсхолдер никогда не дошёл до экрана.
   function T(key, vars) {
+    vars = vars || {};
+    // Форма слова — без рекурсии: defaultWords читает словарь напрямую,
+    // а не через T() (иначе T -> grainWord -> T зацикливается).
+    if (vars.grains === undefined) {
+      vars.grains = (vars.n === undefined) ? defaultWord("coins.head_label") : grainWord(Number(vars.n));
+    }
+    if (vars.stars === undefined) {
+      vars.stars = (vars.n === undefined) ? defaultWord("coins.star_many") : starWord(Number(vars.n));
+    }
+    if (vars.grainsBal === undefined && vars.bal !== undefined) vars.grainsBal = grainWord(Number(vars.bal));
     if (I && I.has(key)) return I.t(key, langCode(), vars);
     // Фоллбэк на старый словарь статики, если ключ ещё не перенесён.
     var row = UI_STRINGS[key];
-    return row ? (row[langCode()] || row[LANG_FALLBACK] || "") : "";
+    var out = row ? (row[langCode()] || row[LANG_FALLBACK] || "") : "";
+    return out.split("{grains}").join(vars.grains).split("{stars}").join(vars.stars)
+      .split("{grainsBal}").join(vars.grainsBal || vars.grains);
+  }
+  // Слово формы по умолчанию — прямо из словаря, без T().
+  function defaultWord(key) {
+    var row = UI_STRINGS[key];
+    var code = langCode();
+    if (I && I.has(key)) return I.t(key, code, null);
+    return row ? (row[code] || row[LANG_FALLBACK] || "") : "";
   }
   // Счётные слова (день/дня/дней и т.п.) с учётом языка.
   function dayWord(n) {
@@ -3052,7 +3295,8 @@
 
   // Применяет язык ко всей разметке сразу: атрибуты data-i18n (текст),
   // data-i18n-ph (placeholder) и data-i18n-aria (aria-label).
-  function applyLang(code) {
+    function applyLang(code) {
+    syncUiIcons();
     var use = LANG_META[code] ? code : LANG_FALLBACK;
     try { document.documentElement.setAttribute("lang", use); } catch (e) {}
     // Сначала новый рантайм (он знает больше ключей), затем старый словарь —
@@ -3238,7 +3482,7 @@
   function manualSpreadCard(s) {
     var btn = el("button", "spread-card");
     // SVG-метафора или глиф темы — как на главной
-    btn.appendChild(fillIcon(el("div", "spread-ico"), s.key, spreadGlyph(s.key, s.emoji)));
+    btn.appendChild(fillIcon(el("div", "spread-ico"), s.key));
     var body = el("div", "spread-body");
     body.appendChild(el("div", "spread-name", shortName(s)));
     body.appendChild(el("div", "spread-desc", spreadSub(s) || (s.label + " · " + s.n + " " + cardWord(s.n))));
@@ -3288,8 +3532,17 @@
       var pick = el("button", "mslot-pick" + (c ? " filled" : ""));
       if (c) {
         var base = cardById[c.id] || {};
-        pick.appendChild(el("span", "mslot-emoji", base.emoji || "🃏"));
+        var shop = el("span", "mslot-emoji");
+        var slabel = window.tarotIconLabel
+          ? window.tarotIconLabel(c.id, base.name)
+          : (base.name || c.id);
+        if (!putCardIcon(shop, c.id, "manual", c.reversed, slabel, base.emoji)) {
+          shop.textContent = base.emoji || "🃏";
+        }
+        pick.appendChild(shop);
         pick.appendChild(el("span", "mslot-name", base.name || c.id));
+        pick.setAttribute("aria-label", (base.name || c.id) +
+          (c.reversed ? " · " + T("manual.orient.reversed") : ""));
       } else {
         pick.textContent = T("manual.pick");
       }
@@ -3359,8 +3612,16 @@
         if (q && (c.name || "").toLowerCase().indexOf(q) < 0) return;
         shown++;
         var b = el("button", "pcard" + (used[c.id] ? " used" : ""));
-        b.appendChild(el("span", "pcard-emoji", c.emoji || "🃏"));
+        var emo = el("span", "pcard-emoji");
+        var plabel = window.tarotIconLabel
+          ? window.tarotIconLabel(c.id, c.name)
+          : (c.name || c.id);
+        if (!putCardIcon(emo, c.id, "picker", false, plabel, c.emoji)) {
+          emo.textContent = c.emoji || "🃏";
+        }
+        b.appendChild(emo);
         b.appendChild(el("span", "pcard-name", c.name || c.id));
+        b.setAttribute("aria-label", c.name || c.id);
         if (used[c.id]) { b.disabled = true; b.title = T("manual.used"); }
         else b.onclick = function () { pickCard(c); };
         grid.appendChild(b);
@@ -3581,8 +3842,19 @@
         if (key === res.today) cell.classList.add("today");
         cell.appendChild(el("div", "cal-num", String(dt.getUTCDate())));
         if (info && info.card) {
-          cell.appendChild(el("div", "cal-emoji", info.card.emoji || "🃏"));
-          if (info.locked) cell.appendChild(el("div", "cal-lock", "🔒"));
+          var calHost = el("div", "cal-emoji");
+          var clabel = window.tarotIconLabel
+            ? window.tarotIconLabel(info.card.id, info.card.name)
+            : (info.card.name || "");
+          if (!putCardIcon(calHost, info.card.id, "calendar", info.card.reversed, clabel, info.card.emoji)) {
+            calHost.textContent = info.card.emoji || "🃏";
+          }
+          cell.appendChild(calHost);
+                    if (info.locked) {
+            var clok = el("div", "cal-lock");
+            putUiIcon(clok, "ui.lock", { context: "action", size: 12, label: T("calendar.locked") });
+            cell.appendChild(clok);
+          }
           cell.title = (info.card.name || "") + (info.card.reversed ? T("calendar.reversed_suffix") : "");
           if (info.spread_id) {
             cell.classList.add("clickable");
@@ -3592,7 +3864,10 @@
         var rw = (info && info.rewards) ? info.rewards : [];
         if (rw.length) {
           var free = rw.filter(function (r) { return r.claimable; }).length;
-          var badge = el("div", "cal-gift" + (free ? " free" : " done"), free ? "🎁" : "✓");
+                    var badge = el("div", "cal-gift" + (free ? " free" : " done"));
+          var bico = uiIcon(free ? "ui.gift" : "ui.check", { context: "action", size: 11,
+            label: free ? T("calendar.gift") : T("calendar.received") });
+          if (bico) badge.appendChild(bico);
           cell.appendChild(badge);
           cell.classList.add("clickable");
           // Награда важнее перехода в расклад: лист сам даёт ссылку на расклад.
@@ -3613,7 +3888,9 @@
     box.appendChild(el("div", "cal-up-title", T("calendar.soon")));
     list.forEach(function (u) {
       var row = el("div", "cal-up-row");
-      row.appendChild(el("span", "cal-up-emoji", u.emoji || "✨"));
+            var upem = el("span", "cal-up-emoji");
+      putUiIcon(upem, rewardIconId(u.key), { context: "reward", size: 16, entity: u.key });
+      row.appendChild(upem);
       row.appendChild(el("span", "cal-up-name", u.title || ""));
       row.appendChild(el("span", "cal-up-in", T("calendar.in_days", { n: u.in_days, word: dayWord(u.in_days) })));
       box.appendChild(row);
@@ -3636,12 +3913,24 @@
     body.innerHTML = "";
     body.appendChild(el("div", "sheet-title", day));
     if (info.card) {
-      body.appendChild(el("div", "sheet-sub",
-        (info.card.emoji || "🃏") + " " + (info.card.name || "")));
+      var sub = el("div", "sheet-sub is-card");
+      var dlabel = window.tarotIconLabel
+        ? window.tarotIconLabel(info.card.id, info.card.name)
+        : (info.card.name || "");
+      var ok = putCardIcon(sub, info.card.id, "manual", info.card.reversed, dlabel, info.card.emoji);
+      if (ok) {
+        sub.appendChild(el("span", "sheet-sub-name",
+          (info.card.name || "") + (info.card.reversed ? T("calendar.reversed_suffix") : "")));
+      } else {
+        sub.textContent = (info.card.emoji || "🃏") + " " + (info.card.name || "");
+      }
+      body.appendChild(sub);
     }
     (info.rewards || []).forEach(function (r) {
       var row = el("div", "rw-row" + (r.claimed ? " claimed" : ""));
-      row.appendChild(el("div", "rw-emoji", r.emoji || "🎁"));
+            var rwem = el("div", "rw-emoji");
+      putUiIcon(rwem, rewardIconId(r.key), { context: "reward", size: 24, entity: r.key });
+      row.appendChild(rwem);
       var txt = el("div", "rw-text");
       txt.appendChild(el("div", "rw-title", r.title || ""));
       txt.appendChild(el("div", "rw-desc", r.desc || ""));
@@ -3676,8 +3965,14 @@
     apiFetch("/api/calendar/reward/claim", { method: "POST", body: { day: day, key: key } })
       .then(function (res) {
         haptic("success");
-        if (res.kind === "coins") toast("+" + res.amount + " 🌾");
-        else toast((res.emoji || "🎁") + " " + (res.title || T("calendar.reward_fallback")));
+                if (res.kind === "coins") toast(priceNode(res.amount, "currency.grain", grainWord(res.amount)));
+                else {
+          var tw = el("span", "toast-line");
+          var ti = uiIcon(rewardIconId(key), { context: "reward", size: 18 });
+          if (ti) tw.appendChild(ti);
+          tw.appendChild(el("span", "", res.title || T("calendar.reward_fallback")));
+          toast(tw);
+        }
         if (res.coins) renderCoins(res.coins);
         if (state.me && res.backs) state.me.backs = res.backs;
         closeRewardSheet();
@@ -3734,8 +4029,8 @@
   }
 
   // ---- Справка о зёрнах (когда «Тропа Гуся» закрыта) ----
-  // Тап по 🌾 не должен вести в пустую заглушку: показываем баланс,
-  // откуда берутся зёрна и прайс раскладов. Никакого курса «5 🌾 = 1 ⭐»:
+  // Тап по знаку зёрен не должен вести в пустую заглушку: показываем баланс,
+  // откуда берутся зёрна и прайс раскладов. Никакого курса «5 зёрен = 1 звезда»:
   // в интерфейсе это две независимые шкалы.
   var PRICE_TITLES = {
     spread_one: "coins.price_title.one",
@@ -3752,7 +4047,7 @@
       if (!p[k]) return;
       var chip = el("div", "qprice");
       chip.appendChild(el("span", "qprice-name", T(PRICE_TITLES[k])));
-      chip.appendChild(el("span", "qprice-cost", "🌾 " + p[k]));
+          box.appendChild(priceNode(p[k], "currency.grain", grainWord(p[k])));
       container.appendChild(chip);
     });
   }
@@ -3818,12 +4113,16 @@
     if (q.kind === "temporary") card.classList.add("temp");
 
     var head = el("div", "quest-head");
-    head.appendChild(el("span", "quest-emoji", q.emoji || "🌾"));
+        var qem = el("span", "quest-emoji");
+    putUiIcon(qem, QUEST_ICON[q.id], { context: "action", size: 24, label: q.title || "", entity: q.id });
+    head.appendChild(qem);
     var tw = el("div", "quest-title-wrap");
     tw.appendChild(el("div", "quest-title", q.title || ""));
     if (q.desc) tw.appendChild(el("div", "quest-desc", q.desc));
     head.appendChild(tw);
-    head.appendChild(el("div", "quest-reward", "🌾 " + (q.reward || 0)));
+        var qrw = el("div", "quest-reward");
+    qrw.appendChild(priceNode(q.reward || 0, "currency.grain", grainWord(q.reward || 0)));
+    head.appendChild(qrw);
     card.appendChild(head);
 
     var foot = el("div", "quest-foot");
@@ -3905,7 +4204,7 @@
     btn.disabled = true;
     apiFetch("/api/quests/claim", { method: "POST", body: payload }).then(function (res) {
       haptic("success");
-      if (res.reward) toast("+" + res.reward + " 🌾");
+            if (res.reward) toast(priceNode(res.reward, "currency.grain", grainWord(res.reward)));
       if (res.coins) renderCoins(res.coins);
       loadQuests();
     }).catch(function (err) {
@@ -4165,7 +4464,14 @@
       var maxCard = (cards[0] && cards[0].count) || 1;
       cards.forEach(function (c) {
         var row = el("div", "adm-card-row");
-        row.appendChild(el("span", "adm-card-name", (c.emoji || "🃏") + " " + (c.name || c.id || "")));
+        var nm = el("span", "adm-card-name");
+        var an = el("span", "adm-card-ico");
+        if (!putCardIcon(an, c.id, "calendar", false, c.name, c.emoji)) {
+          an.textContent = c.emoji || "🃏";
+        }
+        nm.appendChild(an);
+        nm.appendChild(document.createTextNode(" " + (c.name || c.id || "")));
+        row.appendChild(nm);
         var track = el("div", "adm-track");
         var fill = el("div", "adm-fill");
         fill.style.width = Math.round(100 * (c.count || 0) / maxCard) + "%";
@@ -4333,7 +4639,8 @@
   }
 
   // ---- Boot ----
-  function boot() {
+    function boot() {
+    syncUiIcons();
     // Публичный мост для отдельного модуля кабинета канала (channel.js):
     // он не дублирует apiFetch/toast/навигацию, а переиспользует их.
     window.TAROT_APP = {

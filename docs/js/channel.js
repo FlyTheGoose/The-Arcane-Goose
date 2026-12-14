@@ -124,8 +124,26 @@
       apRow.appendChild(action(ap.setting ? "Выключить" : "Включить",
         function () { setAutopublish(!ap.setting); }));
     }
-    if (ap.target) apRow.appendChild(el("span", "ch-hint", "канал: " + ap.target));
     b.appendChild(apRow);
+
+    //  Read-only диагностика: кто физически публикует, куда и есть ли права.
+    //  Убирает вечный вопрос «почему пост не ушёл»: видно и бота, и канал.
+    if (ap.publisher || ap.target_title || ap.diag_error) {
+      var diag = el("div", "ch-diag");
+      diag.appendChild(el("div", "ch-hint",
+        "Публикация: " + (ap.publisher || "—") + " → " +
+        (ap.target_title || ap.target || "канал не задан")));
+      if (ap.link_bot) {
+        diag.appendChild(el("div", "ch-hint", "Ссылка в постах: @" + ap.link_bot));
+      }
+      if (ap.diag_error) {
+        diag.appendChild(el("div", "ch-hint st-err", ap.diag_error));
+      } else if (ap.target && !ap.can_post && ap.publisher) {
+        diag.appendChild(el("div", "ch-hint st-warn",
+          "У бота нет права писать в канал — добавьте его админом"));
+      }
+      b.appendChild(diag);
+    }
 
     var actions = el("div", "ch-actions");
     actions.appendChild(action("Сгенерировать неделю", function () {
