@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png" />
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
   <link rel="shortcut icon" href="img/favicon.ico" />
-  <link rel="stylesheet" href="css/styles.css?v=a9ad7bbbc2" />
+  <link rel="stylesheet" href="css/styles.css?v=340be8dd7b" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -25,7 +25,7 @@
     <!-- Top bar -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">✧</span>
+        <span class="brand-mark" data-glyph="spark" aria-hidden="true"></span>
         <span class="brand-name">Таро</span>
       </div>
       <div class="topbar-right">
@@ -55,7 +55,7 @@
                Тап → вопрос-шторка → расклад single. Чип лимита обновляет
                renderLimits() по data-chip, как у обычных карточек. -->
           <button id="day-hero" class="day-hero" type="button">
-            <span class="day-hero-glyph" data-ui-spread="ti-m18" aria-hidden="true"></span>
+            <span class="day-hero-glyph" data-glyph="moon" aria-hidden="true"></span>
             <span class="day-hero-main">
               <span class="day-hero-eyebrow" data-i18n="ui.day_hero_eyebrow">Сегодня</span>
               <span class="day-hero-title" data-i18n="ui.day_hero_title">Карта дня</span>
@@ -68,7 +68,7 @@
             <span class="day-hero-card" aria-hidden="true">
               <span class="day-hero-card-halo"></span>
               <img id="day-hero-back" alt="" hidden />
-              <span class="day-hero-card-glyph" data-ui-spread="ti-m18" aria-hidden="true"></span>
+              <span class="day-hero-card-glyph" data-glyph="moon" aria-hidden="true"></span>
             </span>
           </button>
 
@@ -118,7 +118,7 @@
              («зайти посмотреть»), 50/50, сразу после списка раскладов. -->
         <div class="home-pair">
           <button id="week-banner" class="week-banner" data-nav="week" hidden>
-            <span class="wb-ico" data-ui-spread="ti-m18" aria-hidden="true"></span>
+            <span class="wb-ico" data-glyph="week" aria-hidden="true"></span>
             <div class="wb-title" data-i18n="home.week_title">Моя неделя</div>
             <div id="week-desc" class="wb-desc" data-i18n="home.week_desc">Дней: 0/5</div>
             <div class="wb-bar"><span id="week-bar"></span></div>
@@ -127,7 +127,7 @@
           <button id="deck-pill" class="deck-vitrine" data-nav="decks">
             <span class="dv-thumb" aria-hidden="true">
               <img id="deck-pill-back" alt="" hidden />
-              <span class="dv-thumb-glyph">✧</span>
+              <span class="dv-thumb-glyph" data-glyph="spark"></span>
             </span>
             <span class="deck-cta-main">
               <span class="deck-cta-label" data-i18n="home.deck_label">Колода</span>
@@ -158,7 +158,7 @@
         <div id="premium-card" class="premium-card" hidden>
           <button id="premium-toggle" class="pc-toggle" type="button"
                   aria-expanded="false" aria-controls="premium-body">
-            <span class="pc-mark" aria-hidden="true">✦</span>
+            <span class="pc-mark" data-glyph="spark" aria-hidden="true"></span>
             <span class="pc-titles">
               <span class="pc-title" data-i18n="premium.title">Аркан Premium</span>
               <span id="premium-subline" class="pc-subline">Все расклады без дневных лимитов</span>
@@ -361,14 +361,16 @@
       <section id="screen-admin" class="screen">
         <button class="back-link" data-nav="home"><span class="back-arrow" aria-hidden="true">‹</span><span class="back-label" data-i18n="ui.back">Назад</span></button>
         <h1 class="screen-title" data-i18n="ui.title_stats">◇ Статистика</h1>
-        <button class="btn-premium admin-channel-cta" data-nav="channel" type="button">📣 Канал — кабинет</button>
+        <button class="btn-premium admin-channel-cta" data-nav="channel" type="button">
+          <span class="bp-ico" data-ui-icon="ui.channel" data-ui-ctx="action" data-ui-size="20"></span><span class="bp-label">Канал — кабинет</span>
+        </button>
         <div id="admin-body" class="admin-body"><div class="empty-note">Загружаю…</div></div>
       </section>
 
       <!-- ================= CHANNEL CABINET (admin only) ================= -->
       <section id="screen-channel" class="screen">
         <button class="back-link" data-nav="admin"><span class="back-arrow" aria-hidden="true">‹</span><span class="back-label" data-i18n="ui.back">Назад</span></button>
-        <h1 class="screen-title">📣 Канал</h1>
+        <h1 class="screen-title">Канал</h1>
         <div id="channel-body" class="admin-body"><div class="empty-note">Загружаю…</div></div>
       </section>
 
@@ -527,7 +529,7 @@
   <script src="js/ui-icon.js?v=fc365b25ab"></script>
   <script src="js/i18n.js?v=4d77487476"></script>
   <script src="js/ritual.js?v=80b09494ef"></script>
-  <script src="js/app.js?v=d4cb001bc7"></script>
+  <script src="js/app.js?v=afb66e3572"></script>
   <script src="js/channel.js?v=9a6dc247f3"></script>
 </body>
 </html>

@@ -159,28 +159,33 @@
     "10-31": "season.samhain", "12-21": "season.winter_solstice",
     "12-31": "season.fireworks"
   };
-  // Луна: СУЩЕСТВУЮЩИЙ line-SVG луны из набора раскладов (луна — «Карта дня»
-  // и лунные награды). Ничего нового не рисуем: это <use> на карточный знак
-  // Луны (ti-m18) того же языка линий, что и прочие метафоры раскладов.
-  var MOON_SYMBOL = "ti-m18";
+  // Луна наград — тот же интерфейсный знак, что у «Карты дня» (сетка 24).
+  var MOON_GLYPH = "moon";
   // Знак по ключу награды. Неизвестный ключ -> null (нейтральный фолбэк).
+  // Возвращает либо ключ inline-глифа (moon), либо id UI-пака.
   function rewardIconId(key) {
     if (!key) return null;
     var i = key.indexOf(":");
     var kind = i < 0 ? key : key.slice(0, i);
     var tail = i < 0 ? "" : key.slice(i + 1);
     if (kind === "milestone") return MILESTONE_ICON[Number(tail)] || null;
-    if (kind === "holiday") return HOLIDAY_ICON[tail.slice(5)] || null;
+    // Ключ праздника — «ММ-ДД» в любом виде (rewards.py кладёт дату).
+    if (kind === "holiday") return HOLIDAY_ICON[tail.slice(-5)] || null;
     if (kind === "friday13") return "season.friday_13";
-    if (kind === "moon" || kind === "sunday") return MOON_SYMBOL;
+    if (kind === "moon" || kind === "sunday") return MOON_GLYPH;
     if (kind === "custom") return "ui.gift";
     return null;
+  }
+  // Награда -> знак в контейнер. Луна — inline-глиф, остальные — UI-пак;
+  // раньше карточный id уходил в UI-рендерер и слот оставался пустым.
+  function putRewardIcon(host, key, opts) {
+    return putGlyph(host, rewardIconId(key), opts || {});
   }
 
   // Статические UI-знаки: разметка объявляет знак атрибутами
   // data-ui-icon / data-ui-ctx / data-ui-size, здесь он вставляется.
-  // data-ui-spread — знак КАРТОЧНОГО спрайта (например, луна раскладов):
-  // тот же проход, <use> на существующий symbol, без новой геометрии.
+  // data-glyph — inline-знак сетки 24 (луна, неделя, искра): та же геометрия,
+  // что у line-иконок раскладов, без карточного арта.
   function syncUiIcons(root) {
     root = root || document;
     root.querySelectorAll("[data-ui-icon]").forEach(function (host) {
@@ -193,14 +198,11 @@
       if (size) opts.size = size;
       putUiIcon(host, id, opts);
     });
-    root.querySelectorAll("[data-ui-spread]").forEach(function (host) {
-      var ref = host.getAttribute("data-ui-spread");
-      if (host.getAttribute("data-ui-done") === ref) return;
-      host.setAttribute("data-ui-done", ref);
-      host.textContent = "";
-      host.insertAdjacentHTML("beforeend",
-        '<svg viewBox="0 0 350 350" fill="currentColor" aria-hidden="true" focusable="false">' +
-        '<use href="#' + ref + '"/></svg>');
+    root.querySelectorAll("[data-glyph]").forEach(function (host) {
+      var key = host.getAttribute("data-glyph");
+      if (host.getAttribute("data-glyph-done") === key) return;
+      host.setAttribute("data-glyph-done", key);
+      fillIcon(host, key);
     });
   }
 
@@ -1130,13 +1132,26 @@
     + '<path d="M12 14.1v3.4"/>'
     + '<path d="M8.2 20.5c1.1-2 2.4-3 3.8-3s2.7 1 3.8 3"/>'
     + '<path d="M9.2 6.4c.5-1 1.3-1.8 2.3-2.2"/></svg>';
+  // Спираль (three_cause): раньше path уходил из центра вправо-вниз — ink-bbox
+  // был смещён (8.5..19.7 × 6.9..20.5), и знак сидел в углу кружка. Теперь
+  // архимедова спираль, отцентрированная в 12,12 (bbox 4.5..19.5).
   var ICON_SPIRAL = SVG_OPEN
-    + '<path d="M12 12c.9-.8 2.3-.4 2.6.7.4 1.4-.8 2.7-2.2 2.8-2.1.2-3.8-1.5-3.9-3.6-.1-2.8 2.2-5 5-5 3.5 0 6.3 2.9 6.2 6.4-.1 4.1-3.5 7.3-7.6 7.2"/></svg>';
+    + '<path d="M11.52 11.11 L12.08 11.05 L12.67 11.18 L13.23 11.52 L13.67 12.07 '
+    + 'L13.94 12.77 L13.96 13.56 L13.72 14.37 L13.21 15.10 L12.45 15.65 L11.52 15.95 '
+    + 'L10.48 15.94 L9.46 15.59 L8.57 14.91 L7.90 13.94 L7.56 12.77 L7.61 11.50 '
+    + 'L8.07 10.26 L8.92 9.20 L10.11 8.42 L11.52 8.05 L13.02 8.13 L14.47 8.70 '
+    + 'L15.71 9.72 L16.59 11.12 L17.00 12.77 L16.88 14.51 L16.20 16.17 L15.01 17.57 '
+    + 'L13.40 18.56 L11.52 19.02 L9.54 18.86 L7.66 18.07 L6.09 16.71 L4.99 14.89 '
+    + 'L4.50 12.77 L4.70 10.55 L5.59 8.46 L7.12 6.72 L9.16 5.51 L11.52 4.98 '
+    + 'L13.97 5.22 L16.27 6.22 L18.18 7.92 L19.50 10.17"/></svg>';
+  // cross4 — «крест-крослет»: четыре перекладины на концах, пустой центр.
   var ICON_CROSSLET = SVG_OPEN
     + '<path d="M12 4.5v15M4.5 12h15M9.75 4.5h4.5M9.75 19.5h4.5M4.5 9.75v4.5M19.5 9.75v4.5"/></svg>';
+  // cross5 — пятая карта лежит В ЦЕНТРЕ, поэтому знак — ромб вокруг центра,
+  // а не крест: два креста подряд (cross4 и cross5) были неразличимы.
   var ICON_CROSS5 = SVG_OPEN
-    + '<path d="M12 4.5v15M4.5 12h15M9.75 4.5h4.5M9.75 19.5h4.5M4.5 9.75v4.5M19.5 9.75v4.5"/>'
-    + '<circle cx="12" cy="12" r="1.4"/></svg>';
+    + '<path d="M12 3.6v16.8M3.6 12h16.8"/>'
+    + '<path d="M12 7.2 16.8 12 12 16.8 7.2 12Z"/></svg>';
   var ICON_TRIQUETRA = SVG_OPEN
     + '<path d="M12 4.6A6.3 6.3 0 0 1 17.6 15.2A6.3 6.3 0 0 1 6.4 15.2A6.3 6.3 0 0 1 12 4.6z"/>'
     + '<circle cx="12" cy="12.4" r="1.5"/></svg>';
@@ -1144,9 +1159,25 @@
     + '<rect x="4.2" y="6.5" width="6.2" height="10.5" rx="1.2" transform="rotate(-12 7.3 11.75)"/>'
     + '<rect x="8.9" y="5.5" width="6.2" height="10.5" rx="1.2"/>'
     + '<rect x="13.6" y="6.5" width="6.2" height="10.5" rx="1.2" transform="rotate(12 16.7 11.75)"/></svg>';
+  // Луна — контур, как остальные метафоры (две дуги). Раньше здесь стоял
+  // КАРТОЧНЫЙ арт «The Moon» (ti-m18, viewBox 350): в кружке 17px гравюра
+  // сливалась в пятно и читалась как пустой слот. Это знак интерфейса, а не
+  // арт карты, поэтому он рисуется линией в общей сетке 24.
+  var ICON_MOON = SVG_OPEN
+    + '<path d="M16.2 4.6a8.4 8.4 0 1 0 0 14.8 9.6 9.6 0 0 1 0-14.8Z"/></svg>';
+  // Неделя — восьмилучевая звезда (✩ в исходном ТЗ), центрирована в 12,12.
+  var ICON_WEEK = SVG_OPEN
+    + '<path d="M12 3.4 13.38 8.67 18.08 5.92 15.33 10.62 20.6 12 15.33 13.38 '
+    + '18.08 18.08 13.38 15.33 12 20.6 10.62 15.33 5.92 18.08 8.67 13.38 '
+    + '3.4 12 8.67 10.62 5.92 5.92 10.62 8.67Z"/></svg>';
+  // Искра (бренд, Premium): четырёхлучевая звезда с центром в 12,12.
+  var ICON_SPARK = SVG_OPEN
+    + '<path d="M12 3 13.84 10.16 21 12 13.84 13.84 12 21 10.16 13.84 3 12 10.16 10.16Z"/></svg>';
 
-  // Иконка по ключу расклада / группы. Нет своей — работает текстовый глиф темы.
+  // Расклады/группы: знак — строка SVG в общей сетке 24, без карточного арта.
   var SPREAD_ICONS = {
+    single: ICON_MOON,
+    daily: ICON_MOON,
     one: ICON_CARD,
     three: ICON_HOURGLASS,
     three_sit: ICON_COMPASS,
@@ -1157,31 +1188,57 @@
     celtic: ICON_TRIQUETRA
   };
   var GROUP_ICONS = {
+    daily: ICON_MOON,
     triple: ICON_FAN,
     cross: ICON_CROSSLET
   };
-  // Расклады/группы, чей знак берётся из готового спрайта (не строка SVG).
-  var SPREAD_USE = { daily: MOON_SYMBOL, single: MOON_SYMBOL };
+  // Знаки интерфейса вне списка раскладов (те же линии, та же сетка).
+  // Ключи задаёт разметка через data-glyph и код — через putGlyph.
+  var GLYPHS = {
+    moon: ICON_MOON,
+    week: ICON_WEEK,
+    spark: ICON_SPARK
+  };
   function iconSvg(key) {
-    return SPREAD_ICONS[key] || GROUP_ICONS[key] || null;
+    return SPREAD_ICONS[key] || GROUP_ICONS[key] || GLYPHS[key] || null;
   }
-  // Кружок-иконка с существующим SVG-знаком из спрайта (луна раскладов).
-  // viewBox карточных знаков — 350; цвет наследуется, как у line-иконок.
-  function iconUse(symbol) {
-    return '<svg viewBox="0 0 350 350" fill="currentColor" aria-hidden="true">'
-      + '<use href="#' + symbol + '"/></svg>';
-  }
-  // Кладёт в кружок-иконку SVG; если своего нет — текстовый глиф темы.
-  function fillIcon(node, key) {
+  // Кладёт в кружок-иконку SVG; если своего нет — кружок остаётся пустым
+  // (никаких случайных знаков). Размер задаём явно, как у UI-рендерера:
+  // без width/height inline-SVG в текстовой строке получает 0×0.
+  function putGlyphSize(host, key, size) {
     var svg = iconSvg(key);
-    if (SPREAD_USE[key]) svg = iconUse(SPREAD_USE[key]);
-    // Своего SVG нет только у неизвестного ключа: оставляем кружок пустым,
-    // никаких случайных знаков.
+    if (!svg) return false;
+    host.textContent = "";
+    host.insertAdjacentHTML("beforeend", svg);
+    var node = host.firstElementChild;
+    if (node && node.tagName.toLowerCase() === "svg") {
+      node.setAttribute("width", size);
+      node.setAttribute("height", size);
+      node.style.width = size + "px";
+      node.style.height = size + "px";
+      node.style.display = "block";
+    }
+    return true;
+  }
+  function fillIcon(node, key) {
+    // Размер здесь задаёт CSS слота (.spread-ico svg / .group-glyph svg),
+    // поэтому width/height не навязываем.
+    var svg = iconSvg(key);
     if (svg) {
       node.innerHTML = svg;
       node.classList.add("ico-svg");
     }
     return node;
+  }
+  // Единый «знак по ключу» для любого контейнера: сначала inline-глиф
+  // (сетка 24), затем UI-пак. Нужен там, где ключ может прийти из бэкенда
+  // и принадлежать разным наборам (награды, hero, бренд).
+  function putGlyph(host, key, opts) {
+    if (!host) return false;
+    opts = opts || {};
+    var size = Number(opts.size) || 0;
+    if (putGlyphSize(host, key, size || 22)) return true;
+    return putUiIcon(host, key, opts);
   }
 
   // ---- Именование раскладов ----
@@ -1908,6 +1965,14 @@
     host.appendChild(btn);
   }
 
+  // Рубашка без арта: подложка + тот же знак-искра, что у бренда и Premium
+  // (раньше тут стоял текстовый ✧, а рядом уже есть SVG-язык знаков).
+  function noBackImage(back) {
+    back.classList.add("noimg");
+    back.textContent = "";
+    back.insertAdjacentHTML("beforeend", iconSvg("spark"));
+  }
+
   function cardSlot(card, idx, cur, opts) {
     var revealed = opts.done || cur.revealed[idx];
     var slot = el("div", "slot");
@@ -1922,11 +1987,11 @@
       var bimg = document.createElement("img");
       bimg.alt = "";
       bimg.onload = function () { bimg.classList.add("loaded"); };
-      bimg.onerror = function () { back.classList.add("noimg"); back.textContent = "✧"; bimg.remove(); };
+      bimg.onerror = function () { noBackImage(back); bimg.remove(); };
       bimg.src = API + backSrc;
       if (bimg.complete && bimg.naturalWidth) bimg.classList.add("loaded");
       back.appendChild(bimg);
-    } else { back.classList.add("noimg"); back.textContent = "✧"; }
+    } else { noBackImage(back); }
 
     // Лицо (front) — картинка уже повёрнута на сервере при rev=1.
     // Нет арта — крупный знак карты (64px) вместо эмодзи-фолбэка.
@@ -2999,7 +3064,7 @@
           getBtn.innerHTML = '<span class="bp-ico"></span>' +
             '<span class="bp-label">' + T("week.get_free") + '</span>' +
             '<span class="bp-price">' + T("price.free") + '</span>';
-                    putUiIcon(getBtn.querySelector(".bp-ico"), MOON_SYMBOL, { context: "action", size: 20 });
+          putGlyph(getBtn.querySelector(".bp-ico"), "week", { context: "action", size: 20 });
           getBtn.onclick = function () { claimWeek(); };
           body.appendChild(getBtn);
         } else {
@@ -3889,7 +3954,7 @@
     list.forEach(function (u) {
       var row = el("div", "cal-up-row");
             var upem = el("span", "cal-up-emoji");
-      putUiIcon(upem, rewardIconId(u.key), { context: "reward", size: 16, entity: u.key });
+      putRewardIcon(upem, u.key, { context: "reward", size: 16, entity: u.key });
       row.appendChild(upem);
       row.appendChild(el("span", "cal-up-name", u.title || ""));
       row.appendChild(el("span", "cal-up-in", T("calendar.in_days", { n: u.in_days, word: dayWord(u.in_days) })));
@@ -3929,7 +3994,7 @@
     (info.rewards || []).forEach(function (r) {
       var row = el("div", "rw-row" + (r.claimed ? " claimed" : ""));
             var rwem = el("div", "rw-emoji");
-      putUiIcon(rwem, rewardIconId(r.key), { context: "reward", size: 24, entity: r.key });
+      putRewardIcon(rwem, r.key, { context: "reward", size: 24, entity: r.key });
       row.appendChild(rwem);
       var txt = el("div", "rw-text");
       txt.appendChild(el("div", "rw-title", r.title || ""));
@@ -3968,8 +4033,9 @@
                 if (res.kind === "coins") toast(priceNode(res.amount, "currency.grain", grainWord(res.amount)));
                 else {
           var tw = el("span", "toast-line");
-          var ti = uiIcon(rewardIconId(key), { context: "reward", size: 18 });
-          if (ti) tw.appendChild(ti);
+          // Награда-луна и награды-праздники живут в разных паках знаков,
+          // поэтому один общий putRewardIcon (а не uiIcon напрямую).
+          putRewardIcon(tw, key, { context: "reward", size: 18 });
           tw.appendChild(el("span", "", res.title || T("calendar.reward_fallback")));
           toast(tw);
         }

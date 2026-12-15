@@ -120,7 +120,8 @@ body {
   padding: 14px 18px 8px;
 }
 .brand { display: flex; align-items: center; gap: 8px; }
-.brand-mark { color: var(--gold); font-size: 20px; }
+.brand-mark { color: var(--gold); width: 20px; height: 20px; line-height: 0; display: inline-grid; place-items: center; }
+.brand-mark svg { display: block; width: 100%; height: 100%; }
 .brand-name {
   font-family: var(--font-display); font-size: 22px; font-weight: 600;
   letter-spacing: 0.06em; color: var(--gold);
@@ -480,7 +481,14 @@ body {
   opacity: 0; transition: opacity 0.18s ease;
 }
 .face img.loaded { opacity: 1; }
-.face.noimg { font-size: 44px; background: radial-gradient(120% 90% at 50% 0%, var(--gold-deep), transparent 70%); }
+.face.noimg {
+  font-size: 44px;
+  background: radial-gradient(120% 90% at 50% 0%, var(--gold-deep), transparent 70%);
+  display: grid; place-items: center;
+}
+/* Заглушка без арта — SVG-искра (та же, что у бренда): размер задаётся
+   шириной, а не font-size, иначе inline-SVG схлопывается в 0×0. */
+.face.noimg > svg { display: block; width: 46%; height: 46%; }
 /* Рубашка с реальной картинкой — простой фон панели (без декора-заглушки).
    Раньше здесь всегда рисовался градиент-«сток», и он мелькал под кастомной рубашкой. */
 .face.back {
@@ -909,7 +917,6 @@ body {
 .cal-gift.done .uicon { opacity: 1; }
 .deck-title, .back-name { display: flex; align-items: center; gap: 5px; }
 .chat-send .uicon { vertical-align: 0; }
-.day-hero-glyph svg, .day-hero-card-glyph svg { display: block; width: 100%; height: 100%; }
 .spread-ico.ico-svg svg, .group-glyph.ico-svg svg { display: block; width: 100%; height: 100%; }
 .pending-group .ps-head-glyph.ico-svg svg { width: 18px; height: 18px; }
 .ps-ico { display: inline-grid; place-items: center; line-height: 0; }
@@ -2159,12 +2166,16 @@ body {
   background: linear-gradient(90deg, transparent, var(--line-strong) 50%, transparent);
   pointer-events: none;
 }
-/* Водяной глиф темы — огромный полумесяц за текстом */
+/* Водяной глиф темы — огромная луна за текстом. Знак — SVG сетки 24
+   (та же геометрия, что у иконок раскладов), поэтому размер задаётся
+   шириной/высотой, а не font-size. */
 .day-hero-glyph {
   position: absolute; top: -26px; left: -12px;
-  font-size: 150px; line-height: 1; color: var(--gold); opacity: 0.06;
+  width: 150px; height: 150px; line-height: 0;
+  color: var(--gold); opacity: 0.06;
   pointer-events: none; -webkit-user-select: none; user-select: none;
 }
+.day-hero-glyph svg { display: block; width: 100%; height: 100%; }
 .day-hero-main {
   position: relative; z-index: 1; flex: 1; min-width: 0;
   display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
@@ -2235,10 +2246,13 @@ body {
     repeating-linear-gradient(45deg, var(--tint) 0 7px, transparent 7px 14px),
     radial-gradient(120% 95% at 50% 0%, var(--gold-deep), transparent 74%),
     rgba(0, 0, 0, 0.25);
-  color: var(--gold); font-size: clamp(30px, 9vw, 40px);
+  color: var(--gold); line-height: 0;
   text-shadow: 0 0 16px var(--glow);
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
 }
+/* Знак на заглушке рубашки — SVG: фиксированный размер, как у крупного
+   акцента карты (раньше тут был font-size 30–40px под текстовый глиф). */
+.day-hero-card-glyph svg { display: block; width: 46%; height: 46%; }
 @keyframes heroFloat {
   0%, 100% { transform: rotate(7deg) translateY(0); }
   50%      { transform: rotate(5.5deg) translateY(-7px); }
@@ -2325,9 +2339,11 @@ body {
 }
 .pc-toggle:active .pc-title { opacity: 0.85; }
 .pc-mark {
-  flex: none; font-size: 18px; line-height: 1; color: var(--gold);
+  flex: none; width: 18px; height: 18px; line-height: 0; color: var(--gold);
+  display: inline-grid; place-items: center;
   text-shadow: 0 0 10px var(--glow);
 }
+.pc-mark svg { display: block; width: 100%; height: 100%; }
 .premium-card.is-open .pc-mark { animation: pcTwinkle 4.5s ease-in-out infinite; }
 @keyframes pcTwinkle {
   0%, 100% { opacity: 0.75; transform: scale(1); }
@@ -2587,14 +2603,15 @@ body {
     radial-gradient(120% 95% at 50% 0%, var(--gold-deep), transparent 74%),
     rgba(0, 0, 0, 0.25);
   display: grid; place-items: center;
-  color: var(--gold); font-size: 16px;
+  color: var(--gold);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
 }
 .dv-thumb img {
   position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: cover; display: block;
 }
-.dv-thumb-glyph { text-shadow: 0 0 10px var(--glow); }
+.dv-thumb-glyph { display: block; width: 20px; height: 20px; line-height: 0; }
+.dv-thumb-glyph svg { display: block; width: 100%; height: 100%; }
 .deck-vitrine .deck-cta-main { gap: 2px; min-width: 0; }
 .deck-vitrine .deck-cta-label { font-size: 9.5px; }
 .dv-name {
