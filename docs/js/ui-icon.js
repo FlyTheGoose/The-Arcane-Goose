@@ -2,7 +2,7 @@
    UI-знаки (SVG вместо эмодзи) — один общий рендерер.
 
    Данные лежат в ui-icons.js (генерируется Cards/demo/build_ui_icons.py):
-     window.UI_ICONS.sprite  — 48 <symbol>, один <defs>
+     window.UI_ICONS.sprite  — 54 <symbol>, один <defs>
      window.UI_ICONS.map     — canonical id -> symbol id
 
    Спрайт вставляется в документ ОДИН раз, поэтому ни одного отдельного

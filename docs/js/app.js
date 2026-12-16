@@ -1144,17 +1144,6 @@
     + 'L13.40 18.56 L11.52 19.02 L9.54 18.86 L7.66 18.07 L6.09 16.71 L4.99 14.89 '
     + 'L4.50 12.77 L4.70 10.55 L5.59 8.46 L7.12 6.72 L9.16 5.51 L11.52 4.98 '
     + 'L13.97 5.22 L16.27 6.22 L18.18 7.92 L19.50 10.17"/></svg>';
-  // cross4 — «крест-крослет»: четыре перекладины на концах, пустой центр.
-  var ICON_CROSSLET = SVG_OPEN
-    + '<path d="M12 4.5v15M4.5 12h15M9.75 4.5h4.5M9.75 19.5h4.5M4.5 9.75v4.5M19.5 9.75v4.5"/></svg>';
-  // cross5 — пятая карта лежит В ЦЕНТРЕ, поэтому знак — ромб вокруг центра,
-  // а не крест: два креста подряд (cross4 и cross5) были неразличимы.
-  var ICON_CROSS5 = SVG_OPEN
-    + '<path d="M12 3.6v16.8M3.6 12h16.8"/>'
-    + '<path d="M12 7.2 16.8 12 12 16.8 7.2 12Z"/></svg>';
-  var ICON_TRIQUETRA = SVG_OPEN
-    + '<path d="M12 4.6A6.3 6.3 0 0 1 17.6 15.2A6.3 6.3 0 0 1 6.4 15.2A6.3 6.3 0 0 1 12 4.6z"/>'
-    + '<circle cx="12" cy="12.4" r="1.5"/></svg>';
   var ICON_FAN = SVG_OPEN
     + '<rect x="4.2" y="6.5" width="6.2" height="10.5" rx="1.2" transform="rotate(-12 7.3 11.75)"/>'
     + '<rect x="8.9" y="5.5" width="6.2" height="10.5" rx="1.2"/>'
@@ -1165,12 +1154,7 @@
   // арт карты, поэтому он рисуется линией в общей сетке 24.
   var ICON_MOON = SVG_OPEN
     + '<path d="M16.2 4.6a8.4 8.4 0 1 0 0 14.8 9.6 9.6 0 0 1 0-14.8Z"/></svg>';
-  // Неделя — восьмилучевая звезда (✩ в исходном ТЗ), центрирована в 12,12.
-  var ICON_WEEK = SVG_OPEN
-    + '<path d="M12 3.4 13.38 8.67 18.08 5.92 15.33 10.62 20.6 12 15.33 13.38 '
-    + '18.08 18.08 13.38 15.33 12 20.6 10.62 15.33 5.92 18.08 8.67 13.38 '
-    + '3.4 12 8.67 10.62 5.92 5.92 10.62 8.67Z"/></svg>';
-  // Искра (бренд, Premium): четырёхлучевая звезда с центром в 12,12.
+  // Искра (бренд, рубашка без арта): четырёхлучевая звезда с центром 12,12.
   var ICON_SPARK = SVG_OPEN
     + '<path d="M12 3 13.84 10.16 21 12 13.84 13.84 12 21 10.16 13.84 3 12 10.16 10.16Z"/></svg>';
 
@@ -1182,24 +1166,39 @@
     three: ICON_HOURGLASS,
     three_sit: ICON_COMPASS,
     three_mind: ICON_MIRROR,
-    three_cause: ICON_SPIRAL,
-    cross4: ICON_CROSSLET,
-    cross5: ICON_CROSS5,
-    celtic: ICON_TRIQUETRA
+    three_cause: ICON_SPIRAL
   };
   var GROUP_ICONS = {
     daily: ICON_MOON,
-    triple: ICON_FAN,
-    cross: ICON_CROSSLET
+    triple: ICON_FAN
+  };
+  // Знаки из UI-спрайта (исходники Illustrator, 54 символа). Ключ -> symbol id;
+  // геометрия живёт в спрайте один раз, здесь только ссылка <use>.
+  // Кресты и «Моя неделя» пришли готовыми знаками от дизайнера, поэтому в
+  // общем языке линий остаются они, а не самодельные строки SVG.
+  var SPRITE_ICONS = {
+    cross: "ui-spread-cross",
+    cross4: "ui-spread-cross4",
+    cross5: "ui-spread-cross5",
+    celtic: "ui-spread-celtic",
+    week: "ui-spread-week",
+    premium: "ui-ui-premium"
   };
   // Знаки интерфейса вне списка раскладов (те же линии, та же сетка).
   // Ключи задаёт разметка через data-glyph и код — через putGlyph.
   var GLYPHS = {
     moon: ICON_MOON,
-    week: ICON_WEEK,
     spark: ICON_SPARK
   };
+  // SVG-строка знака спрайта. viewBox 0 0 100 100 потому, что build_ui_icons
+  // вписывает чернильный bbox каждого исходника в этот бокс: пропорции и
+  // центрирование уже посчитаны на сборке.
+  function spriteSvg(symbol) {
+    return '<svg viewBox="0 0 100 100" fill="currentColor" '
+      + 'aria-hidden="true" focusable="false"><use href="#' + symbol + '"/></svg>';
+  }
   function iconSvg(key) {
+    if (SPRITE_ICONS[key]) return spriteSvg(SPRITE_ICONS[key]);
     return SPREAD_ICONS[key] || GROUP_ICONS[key] || GLYPHS[key] || null;
   }
   // Кладёт в кружок-иконку SVG; если своего нет — кружок остаётся пустым
